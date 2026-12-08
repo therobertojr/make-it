@@ -21,8 +21,9 @@ const TEXTO_INICIAL = `# Mapa comercial — segunda-feira, 2026-12-08
  * EditorMapa — editor do mapa comercial (OPEC simplificado, guia §5.2).
  *
  * Cada linha é um break: "HH:MM item, item, ...". Os itens são
- * códigos numéricos de comerciais, VH / VHC / HC / TEMP, ou
+ * códigos numéricos de comerciais, VH / VHC / HC, ou
  * MUS: / TRILHA: / TEXTO: com código (ver docs/FORMATO-TXT.md).
+ * O código TEMP foi descontinuado em 08/12/2026 e já não é aceite.
  *
  * Dois modos de edição, sobre o MESMO texto:
  * 1. Tabela estruturada (arrastar linhas para reordenar, editar os
