@@ -244,8 +244,7 @@ só através dos 4 comandos Tauri.
 ### Passo 3 — Montar o mapa comercial do dia (5 minutos)
 
 1. Vá à aba **Mapa comercial**.
-2. O editor abre com o exemplo das 06:00–08:00 do manual do Playlist
-   Digital 5. Adapte-o ao dia: edite os horários e os códigos dos
+2. O editor abre com o mapa de exemplo 06:00–08:00. Adapte-o ao dia: edite os horários e os códigos dos
    comerciais de cada break.
 3. Para um novo break, escolha a hora em "Novo break às" e carregue
    em **Adicionar break**. Para reordenar, arraste a linha para
