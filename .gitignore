@@ -1,0 +1,42 @@
+# Dependências e build (Node / Vite)
+node_modules/
+dist/
+dist-ssr/
+*.local
+
+# Rust / Tauri
+src-tauri/target/
+src-tauri/gen/
+
+# Logs e ficheiros do editor
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Sistema operativo
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editores
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.idea/
+*.swp
+*.swo
+*~
+
+# NUNCA subir áudio real nem músicas para este repositório.
+# Os fixtures em fixtures/ são só texto (.txt) — ver fixtures/README.md.
+*.mp3
+*.wav
+*.flac
+*.ogg
+*.opus
+*.m4a
+*.mp4
+*.wma
+*.aac
