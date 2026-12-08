@@ -1,0 +1,107 @@
+# CI — Make It!
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  # Testes Rust do núcleo (via comandos Tauri) + verificação de tipos
+  # e build do frontend. Corre nos dois SOs desde o dia 1 (guia §3,
+  # requisito R1: Windows 10/11 e Linux).
+  test:
+    name: Testes (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - name: Clonar o repositório
+        uses: actions/checkout@v4
+
+      - name: Instalar Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+
+      - name: Instalar Rust (stable)
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Instalar dependências de sistema do Tauri (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libappindicator3-dev \
+            librsvg2-dev \
+            patchelf \
+            libsoup-3.0-dev
+          # Lista completa e atualizada: docs/INSTALACAO.md §3.2.
+
+      - name: Instalar dependências (npm ci)
+        run: npm ci
+
+      - name: Verificar tipos (TypeScript)
+        run: npm run typecheck
+
+      - name: Testes Rust (cargo test)
+        run: cargo test --manifest-path src-tauri/Cargo.toml
+
+      - name: Build do frontend (Vite)
+        run: npm run build
+
+  # Build dos instaladores (.msi no Windows; .deb/.AppImage no Linux).
+  # Só corre depois de `test` passar. Usa o Tauri Bundler.
+  build:
+    name: Instalador (${{ matrix.os }})
+    needs: test
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - name: Clonar o repositório
+        uses: actions/checkout@v4
+
+      - name: Instalar Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+
+      - name: Instalar Rust (stable)
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Instalar dependências de sistema do Tauri (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libappindicator3-dev \
+            librsvg2-dev \
+            patchelf \
+            libsoup-3.0-dev
+
+      - name: Instalar dependências (npm ci)
+        run: npm ci
+
+      - name: Build Tauri (instalador)
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          # Gera src-tauri/target/release/bundle/ com o .msi / .deb / .AppImage.
+          args: --verbose
+
+      - name: Publicar artefactos (instaladores)
+        uses: actions/upload-artifact@v4
+        with:
+          name: make-it-${{ matrix.os }}
+          path: src-tauri/target/release/bundle/
+          if-no-files-found: error
