@@ -11,6 +11,7 @@ import {
   type RegraBloco,
 } from "../lib/txt";
 import { validarGrade } from "../lib/api";
+import Icone from "./Icone";
 
 interface Propriedades {
   blocos: BlocoGrade[];
@@ -159,7 +160,7 @@ export default function EditorGrade({ blocos, aoMudarBlocos, pastas }: Proprieda
             />
           </div>
           <div>
-            <button className="primario" onClick={adicionarBloco}>Adicionar bloco</button>
+            <button className="primario" onClick={adicionarBloco}><Icone nome="adicionar" tamanho={18} />Adicionar bloco</button>
           </div>
         </div>
       </div>
@@ -195,7 +196,7 @@ export default function EditorGrade({ blocos, aoMudarBlocos, pastas }: Proprieda
                 <td>
                   {Object.entries(bloco.metas).map(([estilo, valor]) => `${estilo}:${valor}%`).join(", ") || "—"}
                 </td>
-                <td><button className="perigo" onClick={() => removerBloco(bloco.id)}>Remover</button></td>
+                <td><button className="perigo" onClick={() => removerBloco(bloco.id)}><Icone nome="remover" tamanho={18} />Remover</button></td>
               </tr>
             ))}
           </tbody>
@@ -205,11 +206,11 @@ export default function EditorGrade({ blocos, aoMudarBlocos, pastas }: Proprieda
       <div className="painel">
         <h3>Pré-visualização do ficheiro ({dia}.txt)</h3>
         <pre className="saida">{textoGerado}</pre>
-        <button onClick={validarComCore}>Validar com o radio-core</button>{" "}
+        <button onClick={validarComCore}><Icone nome="verificar" tamanho={18} />Validar com o radio-core</button>{" "}
         <button
           onClick={() => navigator.clipboard?.writeText(textoGerado).catch(() => alert("Não foi possível copiar. Selecione o texto e copie manualmente."))}
         >
-          Copiar .txt
+          <Icone nome="copiar" tamanho={18} />Copiar .txt
         </button>
         {erroCore && <p className="problema">{erroCore}</p>}
         {avisosCore.length > 0 && (
