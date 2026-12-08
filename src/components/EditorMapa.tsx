@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import { gerarMapaTxt, parseMapaTxt, type LinhaMapa, type Problema } from "../lib/txt";
 import { escreverMapa, lerMapa, validarMapa } from "../lib/api";
+import Icone from "./Icone";
 
 interface Propriedades {
   texto: string;
@@ -160,8 +161,8 @@ export default function EditorMapa({ texto, aoMudarTexto }: Propriedades) {
             />
           </div>
           <div>
-            <button onClick={abrirFicheiro}>Abrir</button>{" "}
-            <button className="primario" onClick={guardarFicheiro}>Guardar .txt</button>
+            <button onClick={abrirFicheiro}><Icone nome="abrir" tamanho={18} />Abrir</button>{" "}
+            <button className="primario" onClick={guardarFicheiro}><Icone nome="guardar" tamanho={18} />Guardar .txt</button>
           </div>
         </div>
         <p className="dica">
@@ -208,7 +209,7 @@ export default function EditorMapa({ texto, aoMudarTexto }: Propriedades) {
                       />
                     </td>
                     <td>
-                      <button className="perigo" onClick={() => removerLinha(indice)}>Remover</button>
+                      <button className="perigo" onClick={() => removerLinha(indice)}><Icone nome="remover" tamanho={18} />Remover</button>
                     </td>
                   </tr>
                 );
@@ -221,7 +222,7 @@ export default function EditorMapa({ texto, aoMudarTexto }: Propriedades) {
               <input id="novo-break" type="time" value={novoHorario} onChange={(e) => setNovoHorario(e.target.value)} />
             </div>
             <div>
-              <button onClick={adicionarBreak}>Adicionar break</button>
+              <button onClick={adicionarBreak}><Icone nome="adicionar" tamanho={18} />Adicionar break</button>
             </div>
           </div>
         </div>
@@ -253,7 +254,7 @@ export default function EditorMapa({ texto, aoMudarTexto }: Propriedades) {
             </p>
           ))
         )}
-        <button onClick={validarComCore}>Validar com o radio-core</button>
+        <button onClick={validarComCore}><Icone nome="verificar" tamanho={18} />Validar com o radio-core</button>
         {erroCore && <p className="problema">{erroCore}</p>}
         {avisosCore.length > 0 && (
           <div>
