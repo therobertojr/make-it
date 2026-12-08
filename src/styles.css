@@ -1,21 +1,99 @@
-/* Make It! — tema escuro de estúdio (modo dark por defeito).
-   Cores só com variáveis CSS, para o contraste se manter legível
-   em monitores de estúdio com pouca luz. */
+/* Make It! — sistema de design Material Design 3 (m3.material.io).
+   "Pele" Material sobre a lógica de playout do estudo visual:
+   superfícies claras, divisores de 1 px, elevação suave em vez de
+   bordas grossas, densidade compacta mas legível, sem gradientes
+   nem "cara de IA" (nada de roxo/azul neon em tudo, nada de cards
+   flutuantes com sombra exagerada).
+   Tokens documentados em `docs/TEMA.md` — os outros módulos da
+   suíte (Play It!, Record It!) reutilizam estes mesmos tokens.
+
+   ─── Papéis de cor (M3) ───
+   primary / on-primary / primary-container, secondary, tertiary,
+   surface / surface-variant / surface-container*, on-surface,
+   outline / outline-variant, error, no-ar (papel próprio do
+   playout: vermelho "no ar"/erro). Semente azul #2563EB (não o
+   roxo #6750A4 do M3 de base — ver `src/lib/tema.ts`).
+   Os valores aqui são o tema Claro (o padrão); `tema.ts` escreve
+   os papéis do tema ativo na raiz do documento.
+   ─── Forma (M3 shape scale) ───
+   extra-pequeno 4 px (campos de texto, listas densas),
+   pequeno 8 px (botões), médio 12 px (cards), grande 16 px
+   (painéis grandes/diálogos). Chips em pill (M3).
+   ─── Elevação (M3, suave) ───
+   Só nível 1, e só em menus/diálogos/hover — os cards são
+   "outlined" (borda de 1 px), não elevados.
+   ─── Tipografia (M3 type scale, sistema, sem rede) ───
+   title-large 22/500 (h1), title-medium 16/500 (h2),
+   title-small 14/500 (h3), body-medium 14/400, body-small 13/400
+   (tabelas), label-large 14/500 (botões), label-small 11/500
+   caixa alta (rótulos de painel e cabeçalhos de tabela). */
 
 :root {
-  --bg: #121417;
-  --bg-elevado: #1a1d21;
-  --bg-campo: #22262b;
-  --borda: #343a41;
-  --texto: #e8eaed;
-  --texto-secundario: #a8b0b8;
-  --acento: #f2b705; /* amarelo "no ar" */
-  --acento-texto: #1a1a1a;
-  --verde: #3fb96b;
-  --vermelho: #e5484d;
-  --laranja: #f5a524;
-  --azul: #5aa9ff;
-  --raio: 8px;
+  color-scheme: light;
+  /* Papéis de cor — tema Claro (ver src/lib/tema.ts). */
+  --primary: #2563eb;
+  --on-primary: #ffffff;
+  --primary-container: #d9e6ff;
+  --on-primary-container: #0a2e6e;
+  --secondary: #52606d;
+  --on-secondary: #ffffff;
+  --secondary-container: #d4e3ee;
+  --on-secondary-container: #0e2a3a;
+  --tertiary: #0d7a6e;
+  --on-tertiary: #ffffff;
+  --tertiary-container: #bfe9e2;
+  --on-tertiary-container: #00201c;
+  --surface: #f2f3f5;
+  --surface-variant: #e4e7eb;
+  --on-surface: #1a1d21;
+  --on-surface-variant: #5a636c;
+  --surface-container-lowest: #ffffff;
+  --surface-container-low: #ffffff;
+  --surface-container: #eff1f3;
+  --surface-container-high: #e9ecef;
+  --surface-container-highest: #e2e5e9;
+  --outline: #d9dee3;
+  --outline-variant: #e4e7eb;
+  --error: #dc2626;
+  --on-error: #ffffff;
+  --error-container: #fdecea;
+  --on-error-container: #7a0c0c;
+  --no-ar: #dc2626;
+  /* Aliases antigos (compatibilidade com o CSS existente). */
+  --bg: var(--surface);
+  --bg-elevado: var(--surface-container-low);
+  --bg-campo: var(--surface-container-low);
+  --fundo-codigo: var(--surface-container);
+  --borda: var(--outline-variant);
+  --texto: var(--on-surface);
+  --texto-secundario: var(--on-surface-variant);
+  --texto-desabilitado: #9aa3ab;
+  --acento: var(--primary);
+  --acento-texto: var(--on-primary);
+  --verde: #15803d;
+  --vermelho: var(--error);
+  --laranja: #ea580c;
+  --azul: var(--primary);
+  /* Cores por tipo de pasta/item (estudo §3.4). */
+  --cor-musica: #d97706;
+  --cor-comercial: #15803d;
+  --cor-vinheta: #2563eb;
+  --cor-trilha: #ea580c;
+  --cor-locucao: #0d9488;
+  --cor-hora: #475569;
+  --cor-temperatura: #0891b2;
+  --cor-texto: #7c3aed;
+  --cor-pausa: #6b7280;
+  --cor-comando: #6b7280;
+  /* Forma (M3 shape scale). */
+  --raio-xs: 4px;
+  --raio-s: 8px;
+  --raio-m: 12px;
+  --raio-l: 16px;
+  --raio: var(--raio-s);
+  /* Elevação (M3, suave). */
+  --elevacao-1: 0 1px 2px rgba(0, 0, 0, 0.08), 0 1px 3px 1px rgba(0, 0, 0, 0.06);
+  --elevacao-2: 0 1px 3px rgba(0, 0, 0, 0.1), 0 4px 8px 3px rgba(0, 0, 0, 0.05);
 }
 
 * {
@@ -30,16 +108,31 @@ body,
 }
 
 body {
-  background: var(--bg);
-  color: var(--texto);
+  background: var(--surface);
+  color: var(--on-surface);
   font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
-  font-size: 15px;
-  line-height: 1.5;
+  font-size: 14px;
+  line-height: 1.45;
 }
 
-h1,
-h2,
+/* Tipografia M3 (escala aplicada aos elementos). */
+h1 {
+  font-size: 22px;
+  font-weight: 500;
+  line-height: 1.25;
+  margin: 0 0 0.5rem;
+}
+
+h2 {
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.25;
+  margin: 0 0 0.5rem;
+}
+
 h3 {
+  font-size: 14px;
+  font-weight: 500;
   line-height: 1.25;
   margin: 0 0 0.5rem;
 }
@@ -52,28 +145,74 @@ textarea {
   color: inherit;
 }
 
+/* Botões M3: filled (primário), tonal, outlined, text. Altura 40 px,
+   raio 8 px (M3 permite personalizar a forma; 8 px mantém a
+   densidade de secretária), label-large 14 px / 500. */
 button {
-  background: var(--bg-campo);
-  border: 1px solid var(--borda);
-  border-radius: var(--raio);
+  align-items: center;
+  background: var(--surface-container-low);
+  border: 1px solid var(--outline);
+  border-radius: var(--raio-s);
   cursor: pointer;
-  padding: 0.45rem 0.9rem;
+  display: inline-flex;
+  gap: 0.4rem;
+  justify-content: center;
+  min-height: 40px;
+  padding: 0.45rem 1rem;
+  font-size: 14px;
+  font-weight: 500;
 }
 
 button:hover {
-  border-color: var(--acento);
+  border-color: var(--primary);
+  box-shadow: var(--elevacao-1);
 }
 
-button.primario {
-  background: var(--acento);
-  border-color: var(--acento);
-  color: var(--acento-texto);
-  font-weight: 600;
+button:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+button.primario,
+button.botao-primario {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
+}
+
+button.primario:hover,
+button.botao-primario:hover {
+  box-shadow: var(--elevacao-1);
+}
+
+button.botao-tonal {
+  background: var(--secondary-container);
+  border-color: var(--secondary-container);
+  color: var(--on-secondary-container);
+}
+
+button.botao-contorno {
+  background: transparent;
+  border-color: var(--outline);
+  color: var(--primary);
+}
+
+button.botao-texto {
+  background: transparent;
+  border-color: transparent;
+  color: var(--primary);
+  min-height: 32px;
+  padding: 0.3rem 0.6rem;
+}
+
+button.botao-texto:hover {
+  box-shadow: none;
+  background: var(--surface-container);
 }
 
 button.perigo {
-  border-color: var(--vermelho);
-  color: var(--vermelho);
+  border-color: var(--error);
+  color: var(--error);
 }
 
 button:disabled {
@@ -81,12 +220,18 @@ button:disabled {
   opacity: 0.5;
 }
 
+.icone {
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+
+/* Campos M3 (outlined text field): borda 1 px, raio 4 px. */
 input,
 select,
 textarea {
-  background: var(--bg-campo);
-  border: 1px solid var(--borda);
-  border-radius: var(--raio);
+  background: var(--surface-container-low);
+  border: 1px solid var(--outline);
+  border-radius: var(--raio-xs);
   padding: 0.45rem 0.6rem;
   width: 100%;
 }
@@ -94,14 +239,26 @@ textarea {
 input:focus,
 select:focus,
 textarea:focus {
-  border-color: var(--acento);
-  outline: none;
+  border-color: var(--primary);
+  outline: 2px solid var(--primary);
+  outline-offset: 0;
+}
+
+input[type="color"] {
+  padding: 0.1rem;
+  height: 2rem;
+  width: 3rem;
+}
+
+input[type="checkbox"] {
+  width: auto;
 }
 
 label {
   display: block;
-  font-size: 0.85rem;
-  color: var(--texto-secundario);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--on-surface-variant);
   margin-bottom: 0.25rem;
 }
 
@@ -112,33 +269,73 @@ label {
 }
 
 .cabecalho {
-  background: var(--bg-elevado);
-  border-bottom: 1px solid var(--borda);
+  background: var(--surface-container-low);
+  border-bottom: 1px solid var(--outline-variant);
   padding: 0.75rem 1.25rem;
 }
 
 .cabecalho h1 {
-  font-size: 1.35rem;
+  font-size: 22px;
   margin: 0;
 }
 
 .cabecalho p {
-  color: var(--texto-secundario);
+  color: var(--on-surface-variant);
   margin: 0.15rem 0 0;
 }
 
-.abas {
+.cabecalho-linha {
   display: flex;
-  gap: 0.5rem;
-  padding: 0.75rem 1.25rem 0;
+  gap: 1rem;
+  align-items: flex-start;
+  justify-content: space-between;
   flex-wrap: wrap;
 }
 
+.cabecalho-titulo {
+  flex: 1;
+  min-width: 280px;
+}
+
+/* Rótulo de painel (M3 label-small + estudo §3.2): 11 px, caixa alta. */
+.rotulo-painel {
+  color: var(--on-surface-variant);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* Navegação por abas (M3 primary tabs): texto + indicador de 3 px
+   sob a aba ativa; sem preenchimento. */
+.abas {
+  display: flex;
+  gap: 0.25rem;
+  padding: 0.5rem 1.25rem 0;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--outline-variant);
+}
+
+.abas button {
+  background: transparent;
+  border: none;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  color: var(--on-surface-variant);
+  min-height: 44px;
+  padding: 0.5rem 0.9rem;
+}
+
+.abas button:hover {
+  box-shadow: none;
+  background: var(--surface-container);
+  color: var(--on-surface);
+}
+
 .abas button.ativa {
-  background: var(--acento);
-  border-color: var(--acento);
-  color: var(--acento-texto);
-  font-weight: 600;
+  background: transparent;
+  border-bottom-color: var(--primary);
+  color: var(--primary);
 }
 
 .conteudo {
@@ -150,18 +347,24 @@ label {
 }
 
 .rodape {
-  border-top: 1px solid var(--borda);
-  color: var(--texto-secundario);
-  font-size: 0.85rem;
+  border-top: 1px solid var(--outline-variant);
+  color: var(--on-surface-variant);
+  font-size: 12px;
   padding: 0.6rem 1.25rem;
 }
 
+/* Card M3 "outlined": superfície, borda 1 px, raio 12 px, sem sombra. */
 .painel {
-  background: var(--bg-elevado);
-  border: 1px solid var(--borda);
-  border-radius: var(--raio);
+  background: var(--surface-container-low);
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--raio-m);
   padding: 1rem;
   margin-bottom: 1rem;
+}
+
+.painel > h2:first-child,
+.painel > h3:first-child {
+  margin-top: 0;
 }
 
 .grade-dias {
@@ -172,10 +375,9 @@ label {
 }
 
 .grade-dias button.ativo {
-  background: var(--acento);
-  border-color: var(--acento);
-  color: var(--acento-texto);
-  font-weight: 600;
+  background: var(--secondary-container);
+  border-color: var(--secondary-container);
+  color: var(--on-secondary-container);
 }
 
 .linha-form {
@@ -190,27 +392,77 @@ label {
   flex: 1;
 }
 
+.formulario {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  max-width: 560px;
+}
+
+.formulario label {
+  margin-bottom: 0;
+}
+
+.acoes {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.botao {
+  align-items: center;
+  background: var(--surface-container-low);
+  border: 1px solid var(--outline);
+  border-radius: var(--raio-s);
+  cursor: pointer;
+  display: inline-flex;
+  gap: 0.4rem;
+  min-height: 40px;
+  padding: 0.45rem 1rem;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.botao-mini {
+  min-height: 32px;
+  padding: 0.2rem 0.6rem;
+  font-size: 13px;
+}
+
 .tabela {
   border-collapse: collapse;
   width: 100%;
+  font-size: 13px;
 }
 
 .tabela th,
 .tabela td {
-  border-bottom: 1px solid var(--borda);
+  border-bottom: 1px solid var(--outline-variant);
   padding: 0.5rem;
   text-align: left;
   vertical-align: top;
 }
 
+/* Cabeçalho de tabela (M3 label-small): 11 px, caixa alta. */
 .tabela th {
-  color: var(--texto-secundario);
-  font-size: 0.85rem;
+  color: var(--on-surface-variant);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* Tempos, relógios e durações com números tabulares (§3.2). */
+.tabela td,
+.codigo,
+pre.saida {
+  font-variant-numeric: tabular-nums;
 }
 
 .codigo {
-  background: var(--bg-campo);
-  border: 1px solid var(--borda);
+  background: var(--surface-container);
+  border: 1px solid var(--outline-variant);
   border-radius: 4px;
   font-family: Consolas, "Courier New", monospace;
   font-size: 0.9em;
@@ -218,9 +470,10 @@ label {
 }
 
 pre.saida {
-  background: #0c0e10;
-  border: 1px solid var(--borda);
-  border-radius: var(--raio);
+  background: var(--surface-container);
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--raio-s);
+  color: var(--on-surface);
   font-family: Consolas, "Courier New", monospace;
   font-size: 0.9rem;
   overflow-x: auto;
@@ -235,41 +488,50 @@ textarea.editor-txt {
 }
 
 .problema {
-  border-left: 4px solid var(--vermelho);
+  border-left: 4px solid var(--error);
   padding: 0.4rem 0.75rem;
   margin-bottom: 0.5rem;
-  background: var(--bg-campo);
+  background: var(--error-container);
+  color: var(--on-error-container);
 }
 
 .problema.aviso {
   border-left-color: var(--laranja);
+  background: var(--surface-container);
+  color: var(--on-surface);
 }
 
 .problema.ok {
   border-left-color: var(--verde);
+  background: var(--surface-container);
+  color: var(--on-surface);
 }
 
 .problema small {
-  color: var(--texto-secundario);
+  color: var(--on-surface-variant);
   display: block;
+}
+
+.aviso {
+  color: var(--on-surface-variant);
 }
 
 .etiqueta {
   border-radius: 999px;
   display: inline-block;
-  font-size: 0.8rem;
-  font-weight: 600;
+  font-size: 12px;
+  font-weight: 500;
   padding: 0.1rem 0.6rem;
 }
 
 .etiqueta.erro {
-  background: var(--vermelho);
-  color: #fff;
+  background: var(--error);
+  color: var(--on-error);
 }
 
 .etiqueta.aviso {
   background: var(--laranja);
-  color: #1a1a1a;
+  color: #fff;
 }
 
 .etiqueta.ok {
@@ -277,9 +539,36 @@ textarea.editor-txt {
   color: #fff;
 }
 
+/* Chip M3 (assist/filter chip): pill, borda 1 px, label-medium.
+   A cor por tipo vem da faixa lateral de 4 px (estudo §3.4) — o
+   chip repete o tipo em texto, nunca só por cor. */
+.chip-tipo {
+  border: 1px solid var(--outline);
+  border-left: 4px solid var(--cor-tipo, var(--cor-pausa));
+  border-radius: 999px;
+  color: var(--cor-tipo, var(--cor-pausa));
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  padding: 0.1rem 0.6rem 0.1rem 0.5rem;
+  white-space: nowrap;
+}
+
+.chip-tipo-musica { --cor-tipo: var(--cor-musica); }
+.chip-tipo-comercial { --cor-tipo: var(--cor-comercial); }
+.chip-tipo-vinheta { --cor-tipo: var(--cor-vinheta); }
+.chip-tipo-trilha { --cor-tipo: var(--cor-trilha); }
+.chip-tipo-locucao { --cor-tipo: var(--cor-locucao); }
+.chip-tipo-hora_certa { --cor-tipo: var(--cor-hora); }
+.chip-tipo-temperatura { --cor-tipo: var(--cor-temperatura); }
+.chip-tipo-texto { --cor-tipo: var(--cor-texto); }
+.chip-tipo-pausa { --cor-tipo: var(--cor-pausa); }
+.chip-tipo-comando { --cor-tipo: var(--cor-comando); }
+
 .dica {
-  color: var(--texto-secundario);
-  font-size: 0.9rem;
+  color: var(--on-surface-variant);
+  font-size: 13px;
 }
 
 .linha-arrastavel {
@@ -288,4 +577,79 @@ textarea.editor-txt {
 
 .linha-arrastavel:active {
   cursor: grabbing;
+}
+
+/* Interruptor M3 (switch): trilho 44×24, pino 16 px; ligado = primary. */
+.interruptor {
+  background: var(--surface-variant);
+  border: 2px solid var(--outline);
+  border-radius: 999px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  min-height: 28px;
+  padding: 0 2px;
+  width: 48px;
+}
+
+.interruptor:hover {
+  box-shadow: none;
+}
+
+.interruptor-pino {
+  background: var(--on-surface-variant);
+  border-radius: 50%;
+  display: block;
+  height: 20px;
+  width: 20px;
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+
+.interruptor.ligado {
+  background: var(--primary);
+  border-color: var(--primary);
+}
+
+.interruptor.ligado .interruptor-pino {
+  background: var(--on-primary);
+  transform: translateX(20px);
+}
+
+/* Seletor de tema (cabeçalho). */
+.seletor-tema {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 220px;
+}
+
+.seletor-tema .linha-tema {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.seletor-tema select {
+  width: auto;
+  flex: 1;
+}
+
+.seletor-tema .personalizar {
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--raio-m);
+  background: var(--surface-container-low);
+  padding: 0.6rem 0.75rem;
+}
+
+.seletor-tema .personalizar .linha-cor {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  margin-bottom: 0.4rem;
+}
+
+.seletor-tema .personalizar .linha-cor label {
+  flex: 1;
+  margin-bottom: 0;
 }
