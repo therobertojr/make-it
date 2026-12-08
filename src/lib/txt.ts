@@ -77,12 +77,36 @@ export interface BlocoGrade {
   metas: Record<string, number>;
 }
 
+/** Tipos de pasta — os mesmos que o Gestor do Play It! escreve em
+ * `pastas.json` (ver Gestor: músicas, vinhetas, comerciais, trilhas,
+ * locuções, hora certa, temperatura, textos, pausa e comando).
+ * As 3 últimas (locucao/pausa/comando) não têm áudio de sorteio:
+ * locução comporta-se como música, pausa insere silêncio e comando
+ * guarda uma linha de comando — ver o comportamento no Gestor.
+ * Manter esta lista igual à do Gestor: se o Make It! voltar a
+ * guardar um `pastas.json` sem estes tipos, os dados perdem-se. */
+export type TipoPasta =
+  | "musica"
+  | "vinheta"
+  | "comercial"
+  | "trilha"
+  | "locucao"
+  | "hora_certa"
+  | "temperatura"
+  | "texto"
+  | "pausa"
+  | "comando";
+
 /** Uma pasta registada (espelho do que o guia §7 guarda em `pastas.json`). */
 export interface PastaRegistada {
   codigo: string; // curto, ex.: MUS_FM, VIN, COM
   nome: string;
   caminho: string;
-  tipo: "musica" | "vinheta" | "comercial" | "trilha" | "hora_certa" | "temperatura" | "texto";
+  tipo: TipoPasta;
+  /** Nome do ícone escolhido na pasta `Icones` (opcional, do Gestor). */
+  icone?: string | null;
+  /** Linha de comando (só para pastas do tipo `comando`). */
+  comando?: string | null;
 }
 
 const REGEX_HORARIO = /^([01]?\d|2[0-3]):[0-5]\d$/;
