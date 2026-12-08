@@ -6,13 +6,15 @@ import {
   type PastaRegistada,
   type Problema,
 } from "../lib/txt";
-import { validarGrade, validarMapa } from "../lib/api";
+import { validarGrade, validarMapa, validarMapaComFicheiros } from "../lib/api";
 import { gerarGradeTxt, DIAS_SEMANA, NOME_DIA } from "../lib/txt";
 
 interface Propriedades {
   textoMapa: string;
   blocos: BlocoGrade[];
   pastas: PastaRegistada[];
+  /** Pasta base da rádio (para validar ficheiros em falta no disco). */
+  pastaBase: string;
 }
 
 interface ItemValidacao extends Problema {
@@ -26,17 +28,17 @@ interface ItemValidacao extends Problema {
  * Junta, numa só lista:
  * - os problemas de formato do mapa (pré-visualização em TS);
  * - os problemas da grade (buracos, blocos sem pasta registada);
- * - os avisos do parser canónico do `radio-core` (comando Tauri).
+ * - os avisos do parser canónico do `radio-core` (comando Tauri);
+ * - os ficheiros em falta no disco (comando
+ *   `validar_mapa_com_ficheiros`, quando há pasta base).
  *
- * O que esta aba NÃO verifica (ainda): ficheiros em falta no disco
- * (comercial sem ficheiro na pasta registada) e repetições de
- * artista/música dentro da janela da regra — essas verificações
- * precisam de ler o disco e o índice do acervo, que o `radio-core`
- * ainda não expõe. Estão documentadas como TODO no README.md e
- * aparecem abaixo como verificações pendentes, para ninguém pensar
- * que "0 problemas" aqui significa "tudo certo no ar".
+ * O que esta aba NÃO verifica (ainda): repetições de artista/música
+ * dentro da janela da regra — essa verificação precisa do índice do
+ * acervo (ID3 + pasta) no `radio-core`. Está documentada como TODO
+ * no README.md e aparece abaixo como verificação pendente, para
+ * ninguém pensar que "0 problemas" aqui significa "tudo certo no ar".
  */
-export default function Validacao({ textoMapa, blocos, pastas }: Propriedades) {
+export default function Validacao({ textoMapa, blocos, pastas, pastaBase }: Propriedades) {
   const [avisosCore, setAvisosCore] = useState<string[]>([]);
   const [erroCore, setErroCore] = useState<string | null>(null);
   const [aValidar, setAValidar] = useState(false);
@@ -81,11 +83,16 @@ export default function Validacao({ textoMapa, blocos, pastas }: Propriedades) {
     setAValidar(true);
     setErroCore(null);
     try {
-      const [avisosMapa, ...avisosGrades] = await Promise.all([
+      const promessas: Array<Promise<string[]>> = [
         validarMapa(textoMapa),
         ...DIAS_SEMANA.map((dia) => validarGrade(gerarGradeTxt(dia, blocos))),
-      ]);
-      setAvisosCore([...avisosMapa, ...avisosGrades.flat()]);
+      ];
+      // Com pasta base, validar também ficheiros em falta no disco.
+      if (pastaBase.trim() !== "") {
+        promessas.push(validarMapaComFicheiros(textoMapa, pastaBase));
+      }
+      const resultados = await Promise.all(promessas);
+      setAvisosCore(resultados.flat());
     } catch (erro) {
       setErroCore(`Não foi possível validar com o radio-core: ${String(erro)}`);
     } finally {
@@ -124,7 +131,7 @@ export default function Validacao({ textoMapa, blocos, pastas }: Propriedades) {
         {itens.length === 0 && (
           <p className="problema ok">
             Nenhum problema de formato, de pasta registada ou de buraco na grade. Lembre-se: isto NÃO verifica
-            ficheiros em falta no disco (ver "Verificações pendentes" abaixo).
+            repetições de artista/música (ver "Verificações pendentes" abaixo).
           </p>
         )}
         {itens.map((item, i) => (
@@ -148,11 +155,12 @@ export default function Validacao({ textoMapa, blocos, pastas }: Propriedades) {
       )}
 
       <div className="painel">
-        <h3>Verificações pendentes (TODO — não implementadas neste scaffold)</h3>
+        <h3>Verificações pendentes (TODO — não implementadas)</h3>
         <p className="problema aviso">
-          <strong>Ficheiros em falta:</strong> comerciais sem ficheiro na pasta registada. Precisa da resolução
-          código → ficheiro no `radio-core` (TODO documentado no README.md).
-          <small>Hoje, um comercial sem ficheiro só aparece no log do Play It! quando chega a hora dele.</small>
+          <strong>Ficheiros em falta:</strong> agora verificados — indique a
+          pasta base da rádio no topo da app e corra "Validar tudo com o
+          radio-core": os itens sem ficheiro aparecem nos avisos do
+          radio-core como "ficheiro em falta".
         </p>
         <p className="problema aviso">
           <strong>Repetições:</strong> mesma música ou mesmo artista dentro da janela da regra do bloco. Precisa
