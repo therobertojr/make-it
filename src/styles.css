@@ -1,0 +1,291 @@
+/* Make It! — tema escuro de estúdio (modo dark por defeito).
+   Cores só com variáveis CSS, para o contraste se manter legível
+   em monitores de estúdio com pouca luz. */
+
+:root {
+  --bg: #121417;
+  --bg-elevado: #1a1d21;
+  --bg-campo: #22262b;
+  --borda: #343a41;
+  --texto: #e8eaed;
+  --texto-secundario: #a8b0b8;
+  --acento: #f2b705; /* amarelo "no ar" */
+  --acento-texto: #1a1a1a;
+  --verde: #3fb96b;
+  --vermelho: #e5484d;
+  --laranja: #f5a524;
+  --azul: #5aa9ff;
+  --raio: 8px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  min-height: 100%;
+}
+
+body {
+  background: var(--bg);
+  color: var(--texto);
+  font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+h1,
+h2,
+h3 {
+  line-height: 1.25;
+  margin: 0 0 0.5rem;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  background: var(--bg-campo);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio);
+  cursor: pointer;
+  padding: 0.45rem 0.9rem;
+}
+
+button:hover {
+  border-color: var(--acento);
+}
+
+button.primario {
+  background: var(--acento);
+  border-color: var(--acento);
+  color: var(--acento-texto);
+  font-weight: 600;
+}
+
+button.perigo {
+  border-color: var(--vermelho);
+  color: var(--vermelho);
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+input,
+select,
+textarea {
+  background: var(--bg-campo);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio);
+  padding: 0.45rem 0.6rem;
+  width: 100%;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--acento);
+  outline: none;
+}
+
+label {
+  display: block;
+  font-size: 0.85rem;
+  color: var(--texto-secundario);
+  margin-bottom: 0.25rem;
+}
+
+.app {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+.cabecalho {
+  background: var(--bg-elevado);
+  border-bottom: 1px solid var(--borda);
+  padding: 0.75rem 1.25rem;
+}
+
+.cabecalho h1 {
+  font-size: 1.35rem;
+  margin: 0;
+}
+
+.cabecalho p {
+  color: var(--texto-secundario);
+  margin: 0.15rem 0 0;
+}
+
+.abas {
+  display: flex;
+  gap: 0.5rem;
+  padding: 0.75rem 1.25rem 0;
+  flex-wrap: wrap;
+}
+
+.abas button.ativa {
+  background: var(--acento);
+  border-color: var(--acento);
+  color: var(--acento-texto);
+  font-weight: 600;
+}
+
+.conteudo {
+  flex: 1;
+  padding: 1rem 1.25rem 2rem;
+  max-width: 1100px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.rodape {
+  border-top: 1px solid var(--borda);
+  color: var(--texto-secundario);
+  font-size: 0.85rem;
+  padding: 0.6rem 1.25rem;
+}
+
+.painel {
+  background: var(--bg-elevado);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio);
+  padding: 1rem;
+  margin-bottom: 1rem;
+}
+
+.grade-dias {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+}
+
+.grade-dias button.ativo {
+  background: var(--acento);
+  border-color: var(--acento);
+  color: var(--acento-texto);
+  font-weight: 600;
+}
+
+.linha-form {
+  display: flex;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  align-items: flex-end;
+}
+
+.linha-form > div {
+  min-width: 140px;
+  flex: 1;
+}
+
+.tabela {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+.tabela th,
+.tabela td {
+  border-bottom: 1px solid var(--borda);
+  padding: 0.5rem;
+  text-align: left;
+  vertical-align: top;
+}
+
+.tabela th {
+  color: var(--texto-secundario);
+  font-size: 0.85rem;
+}
+
+.codigo {
+  background: var(--bg-campo);
+  border: 1px solid var(--borda);
+  border-radius: 4px;
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 0.9em;
+  padding: 0.05rem 0.35rem;
+}
+
+pre.saida {
+  background: #0c0e10;
+  border: 1px solid var(--borda);
+  border-radius: var(--raio);
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 0.9rem;
+  overflow-x: auto;
+  padding: 0.75rem;
+  white-space: pre-wrap;
+}
+
+textarea.editor-txt {
+  font-family: Consolas, "Courier New", monospace;
+  min-height: 260px;
+  resize: vertical;
+}
+
+.problema {
+  border-left: 4px solid var(--vermelho);
+  padding: 0.4rem 0.75rem;
+  margin-bottom: 0.5rem;
+  background: var(--bg-campo);
+}
+
+.problema.aviso {
+  border-left-color: var(--laranja);
+}
+
+.problema.ok {
+  border-left-color: var(--verde);
+}
+
+.problema small {
+  color: var(--texto-secundario);
+  display: block;
+}
+
+.etiqueta {
+  border-radius: 999px;
+  display: inline-block;
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 0.1rem 0.6rem;
+}
+
+.etiqueta.erro {
+  background: var(--vermelho);
+  color: #fff;
+}
+
+.etiqueta.aviso {
+  background: var(--laranja);
+  color: #1a1a1a;
+}
+
+.etiqueta.ok {
+  background: var(--verde);
+  color: #fff;
+}
+
+.dica {
+  color: var(--texto-secundario);
+  font-size: 0.9rem;
+}
+
+.linha-arrastavel {
+  cursor: grab;
+}
+
+.linha-arrastavel:active {
+  cursor: grabbing;
+}
