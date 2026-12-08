@@ -1,0 +1,26 @@
+# Mapa comercial — exemplo de dia completo (segunda-feira)
+# Os códigos numéricos são comerciais: a pasta Comerciais/ resolve
+# código -> ficheiro (0055 - Cliente X.mp3).
+# VH = vinheta de hora | VHC = vinheta de hora certa | HC = hora certa
+# TEMP = temperatura | TRILHA:<codigo> = trilha | TEXTO:<codigo> = texto ao vivo
+
+06:00 VH, 55, 23, VH, 62, 12, VH, 42, VHC, HC
+06:15 VH, 45, HC, 18, 03, VHC, HC
+06:30 VH, 23, 62, 12, 42, 55, VHC, HC
+07:00 VH, 12, 42, 55, 23, 62, VHC, HC
+07:30 VH, 23, TEMP, 62, VHC, HC
+08:00 VH, 23, 62, 12, 42, 55, VHC, HC
+09:00 VH, 55, 23, VHC, HC
+10:00 VH, 62, 12, 42, VHC, HC
+11:00 VH, 23, 55, VHC, HC
+12:00 VH, 55, 23, TRILHA:01, TEXTO:02, VHC, HC
+13:00 VH, 12, 42, VHC, HC
+14:00 VH, 62, 23, VHC, HC
+15:00 VH, 55, 42, VHC, HC
+16:00 VH, 23, 12, VHC, HC
+17:00 VH, 62, 55, VHC, HC
+18:00 VH, 62, 12, 42, VHC, HC
+19:00 VH, 23, 55, VHC, HC
+20:00 VH, 42, 12, VHC, HC
+21:00 VH, 55, 23, VHC, HC
+22:00 VH, 62, 12, VHC, HC
