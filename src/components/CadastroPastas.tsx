@@ -8,7 +8,9 @@ interface Propriedades {
 }
 
 const CHAVE_ARMAZENAMENTO = "make-it:pastas";
-/** Os 10 tipos do Gestor do Play It! — manter igual (ver lib/txt.ts). */
+/** Os 9 tipos do Gestor do Play It! — manter igual (ver lib/txt.ts).
+ * A temperatura foi descontinuada em 08/12/2026; pastas antigas com
+ * esse tipo mostram-se como "Temperatura (descontinuada)". */
 const TIPOS: TipoPasta[] = [
   "musica",
   "vinheta",
@@ -16,7 +18,6 @@ const TIPOS: TipoPasta[] = [
   "trilha",
   "locucao",
   "hora_certa",
-  "temperatura",
   "texto",
   "pausa",
   "comando",
@@ -29,7 +30,6 @@ const NOME_TIPO: Record<TipoPasta, string> = {
   trilha: "Trilhas",
   locucao: "Locuções",
   hora_certa: "Hora certa",
-  temperatura: "Temperatura",
   texto: "Textos ao vivo",
   pausa: "Pausa",
   comando: "Comando",
@@ -43,7 +43,6 @@ const COMPORTAMENTO_TIPO: Record<TipoPasta, string> = {
   trilha: "Fica em loop até o operador parar.",
   locucao: "Locuções gravadas; no motor, por agora, comporta-se como música (sorteio).",
   hora_certa: "Procura o ficheiro HHMM da hora atual.",
-  temperatura: "Ficheiros por temperatura; precisa de sensor externo — ainda não ligado.",
   texto: "Só .txt/.rtf — leitura ao vivo, sem áudio.",
   pausa: "Insere uma pausa no bloco, sem áudio. Sem ação no motor, por agora.",
   comando: "Guarda uma linha de comando (ex.: SAT ON). Execução ainda não implementada.",
@@ -212,7 +211,7 @@ export default function CadastroPastas({ pastas, aoMudarPastas }: Propriedades) 
               <tr key={pasta.codigo}>
                 <td><span className="codigo">{pasta.codigo}</span></td>
                 <td>{pasta.nome}</td>
-                <td><span className={`chip-tipo chip-tipo-${pasta.tipo}`}>{NOME_TIPO[pasta.tipo] ?? pasta.tipo}</span></td>
+                <td><span className={`chip-tipo chip-tipo-${pasta.tipo}`}>{NOME_TIPO[pasta.tipo] ?? ((pasta.tipo as string) === "temperatura" ? "Temperatura (descontinuada)" : pasta.tipo)}</span></td>
                 <td><span className="codigo">{pasta.caminho}</span></td>
                 <td>{pasta.icone ?? "—"}</td>
                 <td>{pasta.comando ? <span className="codigo">{pasta.comando}</span> : "—"}</td>
