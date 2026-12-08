@@ -1,0 +1,32 @@
+[package]
+name = "make-it"
+version = "0.1.0"
+description = "Make It! — Editor de grade musical e mapa comercial de rádio (opcional)"
+authors = ["Roberto"]
+edition = "2021"
+
+# Ver `src-tauri/src/lib.rs` para a convenção de nomes: a biblioteca
+# chama-se `make_it_lib` e o binário só chama `make_it_lib::run()`.
+[lib]
+name = "make_it_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Núcleo de rádio partilhado com o Play It! e o Record It!.
+# O parser canónico do mapa/grade vive aqui — o Make It! NUNCA
+# reimplementa a gramática em Rust; só delega nestes comandos.
+# Alternativa local (quando os 4 repositórios estão lado a lado em
+# ~/workspace/radio-automacao/repos/): trocar esta linha por
+#   radio-core = { path = "../radio-core" }
+# Ver README.md § "Dependência do radio-core" e docs/INSTALACAO.md §4.
+radio-core = { git = "https://github.com/therobertojr/radio-core", branch = "main" }
+
+[profile.release]
+lto = true
+codegen-units = 1
