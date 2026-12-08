@@ -238,7 +238,7 @@ Ver README.md §10, itens 5 e 6 (TODOs com o ficheiro exato).
 | Tauri 2 + React/TS + Vite | Binário leve, startup rápido, WebView nativo; a equipa produz UI web mais depressa (guia §3.1) | Electron (200–300 MB em idle, risco de engasgo); Qt (iteração mais lenta com IA) |
 | `radio-core` como dependência `git` | Um só parser para os 3 módulos; o core evolui sem se tocar nos apps | Copiar o parser para cada app (diverge em semanas) |
 | 4 comandos Tauri, e só 4 | IPC fino (guia §3.2): a UI pede, o core decide | Comandos "inteligentes" no Tauri (lógica de rádio fora do core) |
-| CSS puro em `styles.css` | Zero dependências de CSS; modo dark com variáveis; build rápido | Tailwind (mais uma ferramenta para instalar e aprender; pode entrar depois sem mudar a arquitetura) |
+| CSS puro em `styles.css` | Zero dependências de CSS; tema claro por omissão com variáveis (ver `src/lib/tema.ts`); build rápido | Tailwind (mais uma ferramenta para instalar e aprender; pode entrar depois sem mudar a arquitetura) |
 | Estado local funcional nos editores | O scaffold tem de funcionar sem backend: o operador monta a grade no primeiro arranque | Exigir SQLite desde o dia 1 (bloqueia o teste da UI enquanto o core não existe) |
 | `localStorage` para as pastas (temporário) | Funciona já; a troca por SQLite é localizada num só componente | Guardar as pastas num ficheiro sem formato definido |
 | Sem testes de frontend neste scaffold | Nenhum runner configurado; os testes do parser (o que é lei) vivem no core | Inventar uma suite de testes apressada que ninguém mantém |
@@ -247,8 +247,8 @@ Ver README.md §10, itens 5 e 6 (TODOs com o ficheiro exato).
 
 (Guia §5.3 — e é importante que continue a não fazer.)
 
-- **Financeiro, faturamento, boletos e comissões** (Sysrad Manager
-  Financeiro — fase 2 ou sistema à parte).
+- **Financeiro, faturamento, boletos e comissões** (módulo financeiro
+  do sistema comercial — fase 2 ou sistema à parte).
 - **Geração automática com IA de grade "mágica" sem regras
   explícitas.** O sorteio é determinístico e auditável: mesma
   semente + mesmas regras = mesma grade.
@@ -267,8 +267,8 @@ Ver README.md §10, itens 5 e 6 (TODOs com o ficheiro exato).
 1. **Mudança de gramática:** atualiza `docs/FORMATO-TXT.md` (e o
    `docs/formato-mapa-txt.md` da raiz, e o guia §5.1) **no mesmo
    commit** que o código — e roda os testes do parser (casos de
-   `docs/FORMATO-TXT.md` §5). O exemplo 06:00–08:00 do manual do
-   Playlist Digital 5 tem de continuar a passar.
+   `docs/FORMATO-TXT.md` §5). O exemplo 06:00–08:00 do mapa de exemplo
+   (§2.3 de `docs/FORMATO-TXT.md`) tem de continuar a passar.
 2. **Novo comando Tauri:** só se a UI precisar mesmo dele; o comando
    delega no core, não implementa lógica. Atualizar `src/lib/api.ts`
    e `src-tauri/src/lib.rs` no mesmo commit.
