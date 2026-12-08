@@ -11,6 +11,7 @@ import {
   type TipoCodigo,
 } from "../lib/api";
 import { CODIGOS_RESERVADOS } from "../lib/txt";
+import Icone from "./Icone";
 
 /**
  * Cadastro de Códigos — criar/editar/remover códigos personalizados
@@ -258,10 +259,10 @@ export default function CadastroCodigos({ pastaBase }: Propriedades) {
                 {!ePadrao(c) && (
                   <>
                     <button className="botao" onClick={() => editar(c)}>
-                      Editar
+                      <Icone nome="editar" tamanho={18} />Editar
                     </button>{" "}
                     <button className="botao" onClick={() => remover(c.codigo)}>
-                      Remover
+                      <Icone nome="remover" tamanho={18} />Remover
                     </button>
                   </>
                 )}
@@ -328,11 +329,11 @@ export default function CadastroCodigos({ pastaBase }: Propriedades) {
         </label>
         <div className="acoes">
           <button className="botao botao-primario" onClick={guardar}>
-            {aEditar ? "Atualizar código" : "Criar código"}
+            <Icone nome="guardar" tamanho={18} />{aEditar ? "Atualizar código" : "Criar código"}
           </button>
           {aEditar && (
             <button className="botao" onClick={limparFormulario}>
-              Cancelar edição
+              <Icone nome="fechar" tamanho={18} />Cancelar edição
             </button>
           )}
         </div>
