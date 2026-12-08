@@ -50,7 +50,7 @@ export interface CoresPersonalizadas {
   primaria: string;
   /** Papel `secondary` — elementos secundários. */
   secundaria: string;
-  /** Papel `tertiary` — destaques terciários (ex.: temperatura). */
+  /** Papel `tertiary` — destaques terciários. */
   terciaria: string;
   /** Papel `surface` — fundo da aplicação. */
   superficie: string;
@@ -123,7 +123,6 @@ const CORES_TIPO_CLARO: Record<string, string> = {
   "cor-trilha": "#EA580C",
   "cor-locucao": "#0D9488",
   "cor-hora": "#475569",
-  "cor-temperatura": "#0891B2",
   "cor-texto": "#7C3AED",
   "cor-pausa": "#6B7280",
   "cor-comando": "#6B7280",
@@ -136,7 +135,6 @@ const CORES_TIPO_ESCURO: Record<string, string> = {
   "cor-trilha": "#FB923C",
   "cor-locucao": "#2DD4BF",
   "cor-hora": "#94A3B8",
-  "cor-temperatura": "#22D3EE",
   "cor-texto": "#A78BFA",
   "cor-pausa": "#9CA3AF",
   "cor-comando": "#9CA3AF",
