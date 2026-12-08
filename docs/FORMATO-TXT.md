@@ -17,7 +17,7 @@
 > precisar do Make It! instalado.
 
 > ✅ **Confirmado com a emissora em 08/12/2026:** os códigos
-> `VH` / `VHC` / `HC` / `TEMP` são os códigos usados na emissora.
+> `VH` / `VHC` / `HC` são os códigos usados na emissora. O código `TEMP` (temperatura) foi descontinuado em 08/12/2026 e já não resolve — mapas com `TEMP` dão um aviso de validação.
 > §2.5 (ex.: `VHTV`, `VHTVP1`, `VHTVP2`).
 
 ---
@@ -81,7 +81,7 @@ na configuração do Play It! da emissora.
 ```text
 # Comentário — linha que começa com # é ignorada
 # Formato: HH:MM <item>[, <item> ...]
-# item = código numérico (comercial) | VH | VHC | HC | TEMP | TRILHA:<codigo> | TEXTO:<codigo> | MUS:<codigo>
+# item = código numérico (comercial) | VH | VHC | HC | TRILHA:<codigo> | TEXTO:<codigo> | MUS:<codigo>
 ```
 
 - Uma linha por horário de break; os itens são tocados na ordem em
@@ -102,7 +102,6 @@ na configuração do Play It! da emissora.
 | `VH` | Vinheta de hora / vinheta genérica | Pasta `Vinhetas/` — sorteio ou ficheiro `VH.mp3` |
 | `VHC` | Vinheta de hora certa | Pasta `Vinhetas/` |
 | `HC` | Hora certa (voz) | Pasta `HoraCerta/` — ficheiros `HH` + `MM` |
-| `TEMP` | Temperatura | Pasta `Temperatura/` |
 | `55`, `23`… | Comercial / spot por código numérico | Pasta `Comerciais/` — ficheiro cujo nome começa pelo código, ex.: `0055 - Cliente X.mp3` |
 | `MUS:<codigo>` | Música por código **[proposta]** | Pasta `Musicas/` |
 | `TRILHA:<codigo>` | Trilha | Pasta `Trilhas/` |
@@ -115,10 +114,16 @@ mas se a emissora não usar músicas por código no mapa, o prefixo
 simplesmente não é usado. Não invente outros prefixos sem atualizar
 esta tabela e a gramática.
 
-**Sobre `VH` / `VHC` / `HC` / `TEMP`:** são os códigos usados na
+**Sobre `VH` / `VHC` / `HC`:** são os códigos usados na
 emissora. São o ponto que mais precisa de confirmação com a
 emissora (ver o aviso no topo deste documento). Se a emissora usar
 códigos diferentes, esta tabela muda primeiro — e só depois o código.
+
+**Sobre `TEMP` (descontinuado em 08/12/2026):** a emissora não usa
+leitura de temperatura; o código deixou de resolver e deixou de ser
+um código padrão, mas continua reservado para não poder ser recriado
+com outro significado. Mapas com `TEMP` dão um aviso de validação
+("código descontinuado") e o item é descartado, sem quebrar o mapa.
 
 **Sobre os códigos numéricos:** o código é a chave; a pasta
 registada resolve código → ficheiro. O ficheiro chama-se, por
@@ -153,7 +158,7 @@ deste repositório — e o caso de teste nº 1 do parser (§5).
 06:00 VH, 55, 23, VH, 62, 12, VH, 42, VHC, HC
 06:15 VH, 45, HC, 18, 03, VHC, HC
 07:00 VH, 12, 42, 55, 23, 62, VHC, HC
-07:30 VH, 23, TEMP, 62, VHC, HC
+07:30 VH, 23, 62, VHC, HC
 08:00 VH, 23, 62, 12, 42, 55, VHC, HC
 12:00 VH, 55, 23, TRILHA:01, TEXTO:02, VHC, HC
 18:00 VH, 62, 12, 42, VHC, HC
@@ -167,7 +172,7 @@ Este exemplo é o ficheiro `fixtures/mapas/exemplo-dia-completo.txt`
 ### 2.5 Códigos personalizáveis
 
 **Confirmado pelo Roberto em 08/12/2026:** os códigos da emissora são
-os padrões `VH` / `VHC` / `HC` / `TEMP` — mas têm de ser
+os padrões `VH` / `VHC` / `HC` — mas têm de ser
 personalizáveis. O uso típico são vinhetas sazonais: no verão, uma
 pasta própria sob o código `VHTV`, e vinhetas de passagem `VHTVP1`,
 `VHTVP2`, etc. No inverno, o equivalente seria `VHTI`.
@@ -211,7 +216,7 @@ ao lado dos mapas (o `radio-core` lê-o com
 
 **Campos:** `codigo` (o código no mapa); `descricao` (texto para o
 operador); `tipo` (`Vinheta` | `VinhetaHora` | `HoraCerta` |
-`Temperatura` | `Comercial` | `Musica` | `Trilha` | `Texto` |
+`Comercial` | `Musica` | `Trilha` | `Texto` |
 `PastaSorteio`); `pasta` (relativa à pasta da rádio, ex.:
 `Vinhetas/Verao`); `padrao_arquivo` (ficheiro exato dentro da pasta,
 só no modo `FicheiroExato`; `null` nos outros modos);
