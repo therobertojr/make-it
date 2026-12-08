@@ -380,3 +380,24 @@ Ver §5: a linha do `radio-core` no `src-tauri/Cargo.toml` está a
 `git` ou a `path`? Se está a `path`, confirme que a pasta
 `../radio-core` existe e tem um `Cargo.toml`. Se está a `git`,
 confirme que o repositório existe e que há internet.
+
+---
+
+## 8. Instalador unificado da suíte (para os colegas da emissora)
+
+Este guia acima é para instalar a partir do código (desenvolvimento).
+Para **usar** o programa, não é preciso compilar nada: há instaladores
+prontos na aba **Releases** do GitHub.
+
+- **Instalar os 3 programas de uma só vez:** descarregue
+  `AutomacaoRadio-0.1.0-Windows-x64.exe` (Windows) ou
+  `automacao-radio-0.1.0-linux.tar.gz` (Linux) na Release da suíte, em
+  https://github.com/therobertojr/play-it/releases — guia completo em
+  `instalador/README.md` no repositório do Play It!.
+- **Instalar só o Make It!:** o `.msi` (Windows) ou o `.deb` (Linux)
+  desta app, na Release do repositório do Make It!.
+
+O instalador unificado não é assinado por certificado de código: no
+Windows aparece o aviso do SmartScreen ("editor desconhecido") — é
+esperado; clique em "Mais informações" e depois em "Executar mesmo
+assim".
