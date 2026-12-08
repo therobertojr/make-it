@@ -4,17 +4,20 @@ import EditorMapa from "./components/EditorMapa";
 import CadastroPastas, { PASTAS_EXEMPLO } from "./components/CadastroPastas";
 import CadastroCodigos from "./components/CadastroCodigos";
 import Validacao from "./components/Validacao";
+import SeletorTema from "./components/SeletorTema";
+import Icone, { type NomeIcone } from "./components/Icone";
+import { aplicarTema, carregarTema, guardarTema, type CoresPersonalizadas, type Tema } from "./lib/tema";
 import type { BlocoGrade, PastaRegistada } from "./lib/txt";
 import { estaNoTauri, guardarPastas, listarPastas } from "./lib/api";
 
 type Aba = "grade" | "mapa" | "pastas" | "codigos" | "validacao";
 
-const ABAS: Array<{ id: Aba; rotulo: string }> = [
-  { id: "grade", rotulo: "Grade musical" },
-  { id: "mapa", rotulo: "Mapa comercial" },
-  { id: "pastas", rotulo: "Cadastro de pastas" },
-  { id: "codigos", rotulo: "Cadastro de códigos" },
-  { id: "validacao", rotulo: "Validação" },
+const ABAS: Array<{ id: Aba; rotulo: string; icone: NomeIcone }> = [
+  { id: "grade", rotulo: "Grade musical", icone: "calendario" },
+  { id: "mapa", rotulo: "Mapa comercial", icone: "lista" },
+  { id: "pastas", rotulo: "Cadastro de pastas", icone: "pasta" },
+  { id: "codigos", rotulo: "Cadastro de códigos", icone: "codigo" },
+  { id: "validacao", rotulo: "Validação", icone: "validacao" },
 ];
 
 /**
@@ -31,6 +34,19 @@ const ABAS: Array<{ id: Aba; rotulo: string }> = [
  */
 export default function App() {
   const [aba, setAba] = useState<Aba>("grade");
+  const [tema, setTema] = useState<Tema>(() => carregarTema());
+
+  // Aplicar o tema guardado (claro por omissão) e persistir cada mudança.
+  useEffect(() => {
+    aplicarTema(tema);
+    guardarTema(tema);
+  }, [tema]);
+
+  const aoMudarTema = useCallback((novo: Tema, personalizado?: CoresPersonalizadas) => {
+    setTema(novo);
+    guardarTema(novo, personalizado);
+  }, []);
+
   const [pastaBase, setPastaBase] = useState("");
   const [mensagemPastas, setMensagemPastas] = useState<string | null>(null);
   const [blocos, setBlocos] = useState<BlocoGrade[]>([
@@ -84,8 +100,13 @@ export default function App() {
   return (
     <div className="app">
       <header className="cabecalho">
-        <h1>Make It! — Grade musical e mapa comercial</h1>
-        <p>Editor dos ficheiros .txt que o Play It! lê. Opcional — o Bloco de Notas faz o mesmo.</p>
+        <div className="cabecalho-linha">
+          <div className="cabecalho-titulo">
+            <h1>Make It! — Grade musical e mapa comercial</h1>
+            <p>Editor dos ficheiros .txt que o Play It! lê. Opcional — o Bloco de Notas faz o mesmo.</p>
+          </div>
+          <SeletorTema tema={tema} aoMudarTema={aoMudarTema} />
+        </div>
         <label style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 8 }}>
           Pasta base da rádio
           <input
@@ -99,8 +120,9 @@ export default function App() {
       </header>
 
       <nav className="abas" aria-label="Secções do Make It!">
-        {ABAS.map(({ id, rotulo }) => (
+        {ABAS.map(({ id, rotulo, icone }) => (
           <button key={id} className={aba === id ? "ativa" : ""} onClick={() => setAba(id)}>
+            <Icone nome={icone} tamanho={18} />
             {rotulo}
           </button>
         ))}
