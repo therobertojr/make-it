@@ -17,8 +17,7 @@
 > precisar do Make It! instalado.
 
 > ✅ **Confirmado com a emissora em 08/12/2026:** os códigos
-> `VH` / `VHC` / `HC` / `TEMP` são os mesmos do manual do Playlist
-> Digital 5. Além disso, os códigos são **personalizáveis** — ver
+> `VH` / `VHC` / `HC` / `TEMP` são os códigos usados na emissora.
 > §2.5 (ex.: `VHTV`, `VHTVP1`, `VHTVP2`).
 
 ---
@@ -110,14 +109,14 @@ na configuração do Play It! da emissora.
 | `TEXTO:<codigo>` | Texto ao vivo (`.rtf`/`.txt`) | Pasta `Textos/` |
 
 **Sobre os códigos marcados `[proposta]`:** `MUS:<codigo>` é uma
-inferência de design — não é um facto publicado do Playlist Digital
-— e está marcado como tal no guia. Funciona no parser e no editor,
+inferência de design — não é um facto publicado de outro sistema de
+automação — e está marcado como tal no guia. Funciona no parser e no editor,
 mas se a emissora não usar músicas por código no mapa, o prefixo
 simplesmente não é usado. Não invente outros prefixos sem atualizar
 esta tabela e a gramática.
 
-**Sobre `VH` / `VHC` / `HC` / `TEMP`:** vêm do manual do Playlist
-Digital 5. São o ponto que mais precisa de confirmação com a
+**Sobre `VH` / `VHC` / `HC` / `TEMP`:** são os códigos usados na
+emissora. São o ponto que mais precisa de confirmação com a
 emissora (ver o aviso no topo deste documento). Se a emissora usar
 códigos diferentes, esta tabela muda primeiro — e só depois o código.
 
@@ -128,7 +127,7 @@ do cliente). O zero à esquerda é convenção de organização, não
 obrigação do parser: o que o parser vê é o número `55` no mapa, e
 quem resolve é a pasta registada.
 
-### 2.3 Exemplo — do manual oficial do Playlist Digital 5
+### 2.3 Exemplo — mapa de exemplo 06:00–08:00
 
 ```text
 06:00 VH, 55, 23, VH, 62, 12, VH, 42, VHC, HC
@@ -332,7 +331,7 @@ Partilhar o mesmo código no Play It! e no Make It! (o parser vive no
 Estes casos vêm do guia §8.4, Prompt 1 — o parser tem de passar em
 todos:
 
-1. O exemplo das 06:00–08:00 do manual do Playlist Digital 5 (§2.3)
+1. O exemplo das 06:00–08:00 do mapa de exemplo (§2.3)
    é lido sem erros, na ordem, com os códigos certos por horário.
 2. Linhas `# comentário` e linhas vazias são ignoradas.
 3. `6:00` é aceite como `06:00`.
