@@ -68,6 +68,10 @@ export interface PastaRegistadaApi {
   nome: string;
   caminho: string;
   tipo: string;
+  /** Nome do ícone escolhido na pasta `Icones` (opcional, do Gestor). */
+  icone?: string | null;
+  /** Linha de comando (só para pastas do tipo `comando`). */
+  comando?: string | null;
 }
 
 /** Lista as pastas registadas (`pastas.json` na pasta base). */
