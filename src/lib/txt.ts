@@ -79,7 +79,9 @@ export interface BlocoGrade {
 
 /** Tipos de pasta — os mesmos que o Gestor do Play It! escreve em
  * `pastas.json` (ver Gestor: músicas, vinhetas, comerciais, trilhas,
- * locuções, hora certa, temperatura, textos, pausa e comando).
+ * locuções, hora certa, textos, pausa e comando). A temperatura foi
+ * descontinuada em 08/12/2026 e saiu desta lista; pastas antigas de
+ * temperatura mostram-se como "Temperatura (descontinuada)".
  * As 3 últimas (locucao/pausa/comando) não têm áudio de sorteio:
  * locução comporta-se como música, pausa insere silêncio e comando
  * guarda uma linha de comando — ver o comportamento no Gestor.
@@ -92,7 +94,6 @@ export type TipoPasta =
   | "trilha"
   | "locucao"
   | "hora_certa"
-  | "temperatura"
   | "texto"
   | "pausa"
   | "comando";
@@ -193,11 +194,17 @@ export function parseMapaTxt(texto: string): { linhas: LinhaMapa[]; problemas: P
       problemas.push({ nivel: "erro", linha: numero, mensagem: `Break das ${horario} sem itens.` });
     }
     itens.forEach((item) => {
-      if (!ehCodigoReservado(item) && !ehCodigoNumerico(item) && !ehItemPrefixado(item)) {
+      if (item.trim().toUpperCase() === "TEMP") {
         problemas.push({
           nivel: "erro",
           linha: numero,
-          mensagem: `Código desconhecido: "${item}". Códigos válidos: número de comercial, VH, VHC, HC, TEMP, MUS:, TRILHA: ou TEXTO:.`,
+          mensagem: `Código TEMP descontinuado: a leitura de temperatura foi removida a pedido da emissora (08/12/2026); retire TEMP do mapa.`,
+        });
+      } else if (!ehCodigoReservado(item) && !ehCodigoNumerico(item) && !ehItemPrefixado(item)) {
+        problemas.push({
+          nivel: "erro",
+          linha: numero,
+          mensagem: `Código desconhecido: "${item}". Códigos válidos: número de comercial, VH, VHC, HC, MUS:, TRILHA: ou TEXTO:.`,
         });
       }
     });
