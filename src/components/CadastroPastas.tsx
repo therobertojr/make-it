@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import type { PastaRegistada } from "../lib/txt";
+import type { PastaRegistada, TipoPasta } from "../lib/txt";
+import Icone from "./Icone";
 
 interface Propriedades {
   pastas: PastaRegistada[];
@@ -7,17 +8,45 @@ interface Propriedades {
 }
 
 const CHAVE_ARMAZENAMENTO = "make-it:pastas";
-const TIPOS = ["musica", "vinheta", "comercial", "trilha", "hora_certa", "temperatura", "texto"] as const;
-type TipoPasta = (typeof TIPOS)[number];
+/** Os 10 tipos do Gestor do Play It! — manter igual (ver lib/txt.ts). */
+const TIPOS: TipoPasta[] = [
+  "musica",
+  "vinheta",
+  "comercial",
+  "trilha",
+  "locucao",
+  "hora_certa",
+  "temperatura",
+  "texto",
+  "pausa",
+  "comando",
+];
 
 const NOME_TIPO: Record<TipoPasta, string> = {
   musica: "Músicas",
   vinheta: "Vinhetas",
   comercial: "Comerciais",
   trilha: "Trilhas",
+  locucao: "Locuções",
   hora_certa: "Hora certa",
   temperatura: "Temperatura",
   texto: "Textos ao vivo",
+  pausa: "Pausa",
+  comando: "Comando",
+};
+
+/** Comportamento de cada tipo no ar (o mesmo texto do Gestor). */
+const COMPORTAMENTO_TIPO: Record<TipoPasta, string> = {
+  musica: "Sorteio da pasta na grade e no mapa.",
+  vinheta: "Sorteio com rodízio (evita repetição).",
+  comercial: "Ficheiros registados por código numérico; vão ao ar pelo mapa.",
+  trilha: "Fica em loop até o operador parar.",
+  locucao: "Locuções gravadas; no motor, por agora, comporta-se como música (sorteio).",
+  hora_certa: "Procura o ficheiro HHMM da hora atual.",
+  temperatura: "Ficheiros por temperatura; precisa de sensor externo — ainda não ligado.",
+  texto: "Só .txt/.rtf — leitura ao vivo, sem áudio.",
+  pausa: "Insere uma pausa no bloco, sem áudio. Sem ação no motor, por agora.",
+  comando: "Guarda uma linha de comando (ex.: SAT ON). Execução ainda não implementada.",
 };
 
 /** Exemplos iniciais — as pastas que o guia §7 usa no disco. */
@@ -32,7 +61,9 @@ export const PASTAS_EXEMPLO: PastaRegistada[] = [
 
 /**
  * CadastroPastas — registar uma pasta e dar-lhe um nome/código curto
- * (guia §5.2), igual ao "Registar pasta / Ligação" do Playlist Digital.
+ * (guia §5.2), igual ao registo de pastas do sistema anterior: o
+ * Gestor do Play It! escreve o mesmo `pastas.json`, com os mesmos
+ * 10 tipos e os campos opcionais `icone` e `comando`.
  *
  * O código curto é o que aparece na grade (`PASTA=MUS_FM`) e é a
  * chave que resolve código numérico → ficheiro no mapa comercial:
@@ -51,6 +82,8 @@ export default function CadastroPastas({ pastas, aoMudarPastas }: Propriedades) 
   const [nome, setNome] = useState("");
   const [caminho, setCaminho] = useState("");
   const [tipo, setTipo] = useState<TipoPasta>("musica");
+  const [icone, setIcone] = useState("");
+  const [comando, setComando] = useState("");
   const [erro, setErro] = useState<string | null>(null);
 
   // Carregar do armazenamento local na primeira abertura.
@@ -92,10 +125,26 @@ export default function CadastroPastas({ pastas, aoMudarPastas }: Propriedades) 
       setErro("Preencha o nome e o caminho da pasta.");
       return;
     }
-    aoMudarPastas([...pastas, { codigo: codigoLimpo, nome: nome.trim(), caminho: caminho.trim(), tipo }]);
+    if (tipo === "comando" && !comando.trim()) {
+      setErro("Uma pasta do tipo Comando precisa da linha de comando (ex.: SAT ON).");
+      return;
+    }
+    aoMudarPastas([
+      ...pastas,
+      {
+        codigo: codigoLimpo,
+        nome: nome.trim(),
+        caminho: caminho.trim(),
+        tipo,
+        icone: icone.trim() === "" ? null : icone.trim(),
+        comando: tipo === "comando" ? comando.trim() : null,
+      },
+    ]);
     setCodigo("");
     setNome("");
     setCaminho("");
+    setIcone("");
+    setComando("");
   }
 
   function remover(codigoRemover: string) {
@@ -134,9 +183,20 @@ export default function CadastroPastas({ pastas, aoMudarPastas }: Propriedades) 
             <input id="pasta-caminho" value={caminho} onChange={(e) => setCaminho(e.target.value)} placeholder="C:\Radio\Musicas_FM" />
           </div>
           <div>
-            <button className="primario" onClick={registar}>Registar pasta</button>
+            <label htmlFor="pasta-icone">Ícone (nome do ficheiro, opcional)</label>
+            <input id="pasta-icone" value={icone} onChange={(e) => setIcone(e.target.value)} placeholder="musica.png" />
+          </div>
+          {tipo === "comando" && (
+            <div>
+              <label htmlFor="pasta-comando">Linha de comando</label>
+              <input id="pasta-comando" value={comando} onChange={(e) => setComando(e.target.value)} placeholder="SAT ON" />
+            </div>
+          )}
+          <div>
+            <button className="primario" onClick={registar}><Icone nome="adicionar" tamanho={18} />Registar pasta</button>
           </div>
         </div>
+        <p className="dica">{COMPORTAMENTO_TIPO[tipo]}</p>
         {erro && <p className="problema">{erro}</p>}
       </div>
 
@@ -145,16 +205,18 @@ export default function CadastroPastas({ pastas, aoMudarPastas }: Propriedades) 
         {pastas.length === 0 && <p className="dica">Nenhuma pasta registada. Registe pelo menos a pasta de músicas e a de comerciais.</p>}
         <table className="tabela">
           <thead>
-            <tr><th>Código</th><th>Nome</th><th>Tipo</th><th>Caminho</th><th></th></tr>
+            <tr><th>Código</th><th>Nome</th><th>Tipo</th><th>Caminho</th><th>Ícone</th><th>Comando</th><th></th></tr>
           </thead>
           <tbody>
             {pastas.map((pasta) => (
               <tr key={pasta.codigo}>
                 <td><span className="codigo">{pasta.codigo}</span></td>
                 <td>{pasta.nome}</td>
-                <td>{NOME_TIPO[pasta.tipo]}</td>
+                <td><span className={`chip-tipo chip-tipo-${pasta.tipo}`}>{NOME_TIPO[pasta.tipo] ?? pasta.tipo}</span></td>
                 <td><span className="codigo">{pasta.caminho}</span></td>
-                <td><button className="perigo" onClick={() => remover(pasta.codigo)}>Remover</button></td>
+                <td>{pasta.icone ?? "—"}</td>
+                <td>{pasta.comando ? <span className="codigo">{pasta.comando}</span> : "—"}</td>
+                <td><button className="perigo" onClick={() => remover(pasta.codigo)}><Icone nome="remover" tamanho={18} />Remover</button></td>
               </tr>
             ))}
           </tbody>
