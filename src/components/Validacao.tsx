@@ -1,0 +1,165 @@
+import { useMemo, useState } from "react";
+import {
+  encontrarBuracos,
+  validarMapaTxt,
+  type BlocoGrade,
+  type PastaRegistada,
+  type Problema,
+} from "../lib/txt";
+import { validarGrade, validarMapa } from "../lib/api";
+import { gerarGradeTxt, DIAS_SEMANA, NOME_DIA } from "../lib/txt";
+
+interface Propriedades {
+  textoMapa: string;
+  blocos: BlocoGrade[];
+  pastas: PastaRegistada[];
+}
+
+interface ItemValidacao extends Problema {
+  origem: string;
+}
+
+/**
+ * Validacao — "validação antes de publicar" (guia §5.2 e §6 de
+ * formato-mapa-txt.md).
+ *
+ * Junta, numa só lista:
+ * - os problemas de formato do mapa (pré-visualização em TS);
+ * - os problemas da grade (buracos, blocos sem pasta registada);
+ * - os avisos do parser canónico do `radio-core` (comando Tauri).
+ *
+ * O que esta aba NÃO verifica (ainda): ficheiros em falta no disco
+ * (comercial sem ficheiro na pasta registada) e repetições de
+ * artista/música dentro da janela da regra — essas verificações
+ * precisam de ler o disco e o índice do acervo, que o `radio-core`
+ * ainda não expõe. Estão documentadas como TODO no README.md e
+ * aparecem abaixo como verificações pendentes, para ninguém pensar
+ * que "0 problemas" aqui significa "tudo certo no ar".
+ */
+export default function Validacao({ textoMapa, blocos, pastas }: Propriedades) {
+  const [avisosCore, setAvisosCore] = useState<string[]>([]);
+  const [erroCore, setErroCore] = useState<string | null>(null);
+  const [aValidar, setAValidar] = useState(false);
+
+  const itens: ItemValidacao[] = useMemo(() => {
+    const lista: ItemValidacao[] = [];
+
+    validarMapaTxt(textoMapa).forEach((problema) => {
+      lista.push({ ...problema, origem: "Mapa comercial" });
+    });
+
+    const codigosPastas = new Set(pastas.map((p) => p.codigo));
+    blocos.forEach((bloco) => {
+      if (!codigosPastas.has(bloco.pasta)) {
+        lista.push({
+          nivel: "erro",
+          linha: 0,
+          mensagem: `Bloco ${bloco.inicio}–${bloco.fim} (${NOME_DIA[bloco.dia].toLowerCase()}) usa a pasta ${bloco.pasta}, que não está registada.`,
+          origem: "Grade musical",
+        });
+      }
+    });
+    DIAS_SEMANA.forEach((dia) => {
+      const doDia = blocos.filter((b) => b.dia === dia);
+      encontrarBuracos(doDia).forEach((buraco) => {
+        lista.push({
+          nivel: "aviso",
+          linha: 0,
+          mensagem: `Buraco na grade de ${NOME_DIA[dia].toLowerCase()}: ${buraco.inicio}–${buraco.fim} sem bloco.`,
+          origem: "Grade musical",
+        });
+      });
+    });
+
+    return lista;
+  }, [textoMapa, blocos, pastas]);
+
+  const erros = itens.filter((i) => i.nivel === "erro").length;
+  const avisos = itens.filter((i) => i.nivel === "aviso").length;
+
+  async function validarComCore() {
+    setAValidar(true);
+    setErroCore(null);
+    try {
+      const [avisosMapa, ...avisosGrades] = await Promise.all([
+        validarMapa(textoMapa),
+        ...DIAS_SEMANA.map((dia) => validarGrade(gerarGradeTxt(dia, blocos))),
+      ]);
+      setAvisosCore([...avisosMapa, ...avisosGrades.flat()]);
+    } catch (erro) {
+      setErroCore(`Não foi possível validar com o radio-core: ${String(erro)}`);
+    } finally {
+      setAValidar(false);
+    }
+  }
+
+  return (
+    <div>
+      <div className="painel">
+        <h2>Validação antes de publicar</h2>
+        <p className="dica">
+          Corra esta validação sempre antes de levar um mapa ou uma grade para o ar. Um código desconhecido ou um
+          ficheiro em falta não param o Play It! — ele salta o item e regista no log — mas o ouvinte ouve o buraco.
+          Exemplo do que esta aba quer evitar: "Esta grade tem 3 comerciais sem ficheiro e 1 repetição de artista
+          em 40 min".
+        </p>
+        <p>
+          {itens.length === 0 ? (
+            <span className="etiqueta ok">0 problemas detetados</span>
+          ) : (
+            <>
+              <span className="etiqueta erro">{erros} erros</span>{" "}
+              <span className="etiqueta aviso">{avisos} avisos</span>
+            </>
+          )}
+        </p>
+        <button className="primario" onClick={validarComCore} disabled={aValidar}>
+          {aValidar ? "A validar…" : "Validar tudo com o radio-core"}
+        </button>
+        {erroCore && <p className="problema">{erroCore}</p>}
+      </div>
+
+      <div className="painel">
+        <h3>Problemas encontrados ({itens.length})</h3>
+        {itens.length === 0 && (
+          <p className="problema ok">
+            Nenhum problema de formato, de pasta registada ou de buraco na grade. Lembre-se: isto NÃO verifica
+            ficheiros em falta no disco (ver "Verificações pendentes" abaixo).
+          </p>
+        )}
+        {itens.map((item, i) => (
+          <p key={i} className={item.nivel === "erro" ? "problema" : "problema aviso"}>
+            <span className={item.nivel === "erro" ? "etiqueta erro" : "etiqueta aviso"}>
+              {item.nivel === "erro" ? "erro" : "aviso"}
+            </span>{" "}
+            <strong>{item.origem}</strong>
+            {item.linha > 0 ? ` — linha ${item.linha}` : ""}: {item.mensagem}
+          </p>
+        ))}
+      </div>
+
+      {avisosCore.length > 0 && (
+        <div className="painel">
+          <h3>Avisos do radio-core ({avisosCore.length})</h3>
+          {avisosCore.map((aviso, i) => (
+            <p key={i} className="problema aviso">{aviso}</p>
+          ))}
+        </div>
+      )}
+
+      <div className="painel">
+        <h3>Verificações pendentes (TODO — não implementadas neste scaffold)</h3>
+        <p className="problema aviso">
+          <strong>Ficheiros em falta:</strong> comerciais sem ficheiro na pasta registada. Precisa da resolução
+          código → ficheiro no `radio-core` (TODO documentado no README.md).
+          <small>Hoje, um comercial sem ficheiro só aparece no log do Play It! quando chega a hora dele.</small>
+        </p>
+        <p className="problema aviso">
+          <strong>Repetições:</strong> mesma música ou mesmo artista dentro da janela da regra do bloco. Precisa
+          do índice do acervo (ID3 + pasta) no `radio-core`.
+          <small>Hoje, o bloqueio de repetição só existe como regra escrita no bloco — o sorteio que a aplica vive no Play It!.</small>
+        </p>
+      </div>
+    </div>
+  );
+}
