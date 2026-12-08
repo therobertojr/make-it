@@ -39,12 +39,23 @@ use std::path::{Path, PathBuf};
 /// `pastas.json` vive na pasta base da rádio e é a fonte da verdade
 /// das pastas no Make It! (guia §7); o Play It! usa as pastas
 /// padrão (`Musicas/Vinhetas/Comerciais/…`) dentro da mesma base.
+///
+/// `icone` e `comando` vêm do Gestor do Play It! (ícone da pasta
+/// `Icones`; linha de comando, só para pastas do tipo `comando`).
+/// São `Option` com `#[serde(default)]` para os `pastas.json`
+/// antigos — sem estes campos — continuarem a ler, e para o Make
+/// It! nunca os perder ao voltar a guardar o ficheiro que o Gestor
+/// escreveu: a serialização inclui-os sempre (null quando vazios).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PastaRegistada {
     pub codigo: String,
     pub nome: String,
     pub caminho: String,
     pub tipo: String,
+    #[serde(default)]
+    pub icone: Option<String>,
+    #[serde(default)]
+    pub comando: Option<String>,
 }
 
 /// As 6 pastas padrão da rádio (guia §7), quando não há `pastas.json`.
@@ -56,36 +67,48 @@ fn pastas_padrao(pasta_base: &Path) -> Vec<PastaRegistada> {
             nome: "Músicas FM".to_string(),
             caminho: format!("{base}/Musicas"),
             tipo: "musica".to_string(),
+            icone: None,
+            comando: None,
         },
         PastaRegistada {
             codigo: "VIN".to_string(),
             nome: "Vinhetas".to_string(),
             caminho: format!("{base}/Vinhetas"),
             tipo: "vinheta".to_string(),
+            icone: None,
+            comando: None,
         },
         PastaRegistada {
             codigo: "COM".to_string(),
             nome: "Comerciais".to_string(),
             caminho: format!("{base}/Comerciais"),
             tipo: "comercial".to_string(),
+            icone: None,
+            comando: None,
         },
         PastaRegistada {
             codigo: "TRI".to_string(),
             nome: "Trilhas".to_string(),
             caminho: format!("{base}/Trilhas"),
             tipo: "trilha".to_string(),
+            icone: None,
+            comando: None,
         },
         PastaRegistada {
             codigo: "HC".to_string(),
             nome: "Hora certa".to_string(),
             caminho: format!("{base}/HoraCerta"),
             tipo: "hora_certa".to_string(),
+            icone: None,
+            comando: None,
         },
         PastaRegistada {
             codigo: "TXT".to_string(),
             nome: "Textos ao vivo".to_string(),
             caminho: format!("{base}/Textos"),
             tipo: "texto".to_string(),
+            icone: None,
+            comando: None,
         },
     ]
 }
@@ -313,4 +336,46 @@ pub fn run() {
         ])
         .run(tauri::generate_context!())
         .expect("erro ao correr a aplicação Make It!");
+}
+
+#[cfg(test)]
+mod testes {
+    use super::PastaRegistada;
+
+    /// Um `pastas.json` antigo (sem `icone`/`comando`) continua a ler:
+    /// os campos novos são opcionais com `#[serde(default)]`.
+    #[test]
+    fn pastas_json_antigo_sem_icone_e_comando_le() {
+        let json = r#"[{
+            "codigo": "MUS_FM", "nome": "Músicas FM",
+            "caminho": "C:\\Radio\\Musicas_FM", "tipo": "musica"
+        }]"#;
+        let pastas: Vec<PastaRegistada> = serde_json::from_str(json).unwrap();
+        assert_eq!(pastas.len(), 1);
+        assert_eq!(pastas[0].icone, None);
+        assert_eq!(pastas[0].comando, None);
+    }
+
+    /// O `pastas.json` que o Gestor do Play It! escreve — com os tipos
+    /// `locucao`/`pausa`/`comando` e os campos `icone`/`comando` —
+    /// sobrevive a uma volta completa (ler → guardar → ler) sem perda.
+    #[test]
+    fn pastas_json_do_gestor_sobrevive_a_volta_completa() {
+        let json = r#"[
+            {"codigo": "LOC", "nome": "Locuções", "caminho": "C:\\Radio\\Locucoes",
+             "tipo": "locucao", "icone": "locucao.png", "comando": null},
+            {"codigo": "Pausa", "nome": "Pausa", "caminho": "C:\\Radio\\Pausa",
+             "tipo": "pausa", "icone": null, "comando": null},
+            {"codigo": "SAT", "nome": "Satélite", "caminho": "C:\\Radio\\Sat",
+             "tipo": "comando", "icone": "sat.png", "comando": "SAT ON"}
+        ]"#;
+        let pastas: Vec<PastaRegistada> = serde_json::from_str(json).unwrap();
+        let guardado = serde_json::to_string_pretty(&pastas).unwrap();
+        let relidas: Vec<PastaRegistada> = serde_json::from_str(&guardado).unwrap();
+        assert_eq!(relidas, pastas);
+        assert_eq!(relidas[0].tipo, "locucao");
+        assert_eq!(relidas[0].icone.as_deref(), Some("locucao.png"));
+        assert_eq!(relidas[2].tipo, "comando");
+        assert_eq!(relidas[2].comando.as_deref(), Some("SAT ON"));
+    }
 }
