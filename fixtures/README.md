@@ -9,7 +9,7 @@ do Make It! e o fluxo de publicação sem precisar de áudio real.
 | Ficheiro | Conteúdo |
 |---|---|
 | `mapas/2026-12-08-seg.txt` | O exemplo 06:00–08:00. É o caso de teste nº 1 do parser (ver `docs/FORMATO-TXT.md` §5). |
-| `mapas/exemplo-dia-completo.txt` | Um dia inteiro de breaks (06:00–22:00), com `TEMP`, `TRILHA:01` e `TEXTO:02`. |
+| `mapas/exemplo-dia-completo.txt` | Um dia inteiro de breaks (06:00–22:00), com `TRILHA:01` e `TEXTO:02`. |
 | `grades/seg.txt` | Grade musical de segunda-feira em blocos, com metas por estilo e regras de repetição. |
 
 ## O que NUNCA entra aqui
