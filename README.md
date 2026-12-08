@@ -8,7 +8,7 @@
 > **A frase mais importante deste README:** o Make It! é **opcional**.
 > O Play It! lê mapas e grades em ficheiros `.txt` puros. Se o Make It!
 > não estiver instalado — ou se o computador do ar for outro — o operador
-> monta tudo no Bloco de Notas, exatamente como no Playlist Digital.
+> monta tudo no Bloco de Notas, exatamente como no sistema anterior.
 > O Make It! é só um editor mais confortável do mesmo ficheiro.
 
 ---
@@ -44,13 +44,12 @@ comerciais) a montar duas coisas:
   em que ordem, com vinhetas e hora certa à volta. É o "OPEC do dia":
   o que foi vendido vai para o ar sem passar por planilha.
 
-Tudo isto já existia antes do Make It!: no Playlist Digital, o módulo
-**Maker** faz a grade musical e o **Commercial** faz o mapa comercial
-e o OPEC. No Sysrad, o **Sysrad Manager** faz o comercial. No Áudio
-Master, o cadastro de pastas e as programações externas (Discotecário /
-OPEC) já trabalham no formato que o player precisa — "a pasta é a
-verdade". O Make It! copia esse vocabulário: o operador não reaprende
-rádio.
+Tudo isto já existia antes do Make It!: noutro sistema de automação,
+um módulo faz a grade musical e outro faz o mapa comercial e o OPEC;
+noutro, o gestor comercial faz o comercial; noutro ainda, o cadastro
+de pastas e as programações externas (Discotecário / OPEC) já
+trabalham no formato que o player precisa — "a pasta é a verdade".
+O Make It! copia esse vocabulário: o operador não reaprende rádio.
 
 ## 2. Para que serve
 
@@ -67,7 +66,7 @@ Isto é um requisito do projeto (guia §1, **R5**) e não um detalhe:
 
 > **R5 — Make It! opcional.** O Play It! lê mapas/grades em `.txt`
 > puro. Se o Make It! não estiver instalado, o operador monta tudo no
-> Bloco de Notas — exatamente como no Playlist Digital.
+> Bloco de Notas — exatamente como no sistema anterior.
 
 Na prática, isto significa três coisas:
 
@@ -125,15 +124,18 @@ make-it/
 ├── index.html                   ← ponto de entrada da UI (pt-BR)
 ├── src/
 │   ├── main.tsx                 ← arranque do React
-│   ├── App.tsx                  ← abas: Grade | Mapa | Pastas | Validação
-│   ├── styles.css               ← modo dark de estúdio (só CSS, sem framework)
+│   ├── App.tsx                  ← abas: Grade | Mapa | Pastas | Códigos | Validação
+│   ├── styles.css               ← tema claro por omissão, personalizável (só CSS, sem framework)
 │   ├── components/
 │   │   ├── EditorGrade.tsx      ← calendário seg–dom, blocos, metas, repetição
 │   │   ├── EditorMapa.tsx       ← mapa comercial: linhas HH:MM, drag & drop simples
 │   │   ├── CadastroPastas.tsx   ← registar pasta com nome/código curto
+│   │   ├── SeletorTema.tsx      ← seletor de tema + personalização de cores
+│   │   ├── Icone.tsx            ← ícones em linha, estilo Material Symbols
 │   │   └── Validacao.tsx        ← lista de problemas antes de publicar
 │   └── lib/
 │       ├── api.ts               ← invoke() aos 4 comandos Tauri
+│       ├── tema.ts              ← temas embutidos + personalizado, localStorage
 │       └── txt.ts               ← funções puras em TS (gerar/ler .txt p/ pré-visualização)
 ├── src-tauri/
 │   ├── Cargo.toml               ← tauri 2, serde, serde_json, radio-core (git)
@@ -144,7 +146,7 @@ make-it/
 ├── fixtures/
 │   ├── README.md
 │   ├── mapas/
-│   │   ├── 2026-12-08-seg.txt           ← exemplo 06:00–08:00 do manual do Playlist Digital 5
+│   │   ├── 2026-12-08-seg.txt           ← mapa de exemplo 06:00–08:00
 │   │   └── exemplo-dia-completo.txt     ← dia inteiro de breaks (06:00–22:00)
 │   └── grades/
 │       └── seg.txt                      ← grade de segunda-feira em blocos
@@ -152,7 +154,8 @@ make-it/
 │   ├── INSTALACAO.md            ← pré-requisitos e instalação passo a passo
 │   ├── EXECUCAO.md              ← correr em dev/produção, gerar instalador, primeiro uso
 │   ├── ARQUITETURA.md           ← camadas, decisões e contratos
-│   └── FORMATO-TXT.md           ← gramática completa do .txt (copiada/adaptada)
+│   ├── FORMATO-TXT.md           ← gramática completa do .txt (copiada/adaptada)
+│   └── TEMA.md                  ← sistema de design (Material Design 3)
 └── .github/
     └── workflows/
         └── ci.yml               ← CI: ubuntu-latest + windows-latest
@@ -189,8 +192,8 @@ como **[proposta]**, e as regras do parser — está em
 linha de código que toque no `.txt`.
 
 > ⚠️ **A confirmar com a emissora antes de congelar a gramática:** os
-> códigos `VH` / `VHC` / `HC` / `TEMP` vêm do manual do Playlist
-> Digital 5. Se a emissora usar códigos diferentes, atualizar
+> códigos `VH` / `VHC` / `HC` / `TEMP` são os códigos usados na
+> emissora (ver `docs/FORMATO-TXT.md`). Se a emissora usar códigos diferentes, atualizar
 > `docs/FORMATO-TXT.md` (e o `docs/formato-mapa-txt.md` da raiz do
 > projeto, e o guia §5.1) primeiro — e só depois o código.
 
@@ -267,6 +270,7 @@ O primeiro uso passo a passo (cadastrar pasta → montar grade seg–dom
 | `docs/EXECUCAO.md` | Rodar em dev, rodar em produção, gerar instalador (.msi / .deb / .AppImage), primeiro uso passo a passo, solução de problemas comuns |
 | `docs/ARQUITETURA.md` | Camadas, decisões de design, contratos, o que a UI pode e não pode fazer |
 | `docs/FORMATO-TXT.md` | Gramática completa do `.txt` (mapa comercial + grade musical), com exemplos e casos de teste do parser |
+| `docs/TEMA.md` | Sistema de design da suíte (Material Design 3): papéis de cor, tipografia, forma, elevação, componentes e ícones — tokens para os outros módulos reutilizarem |
 | `fixtures/README.md` | O que são os ficheiros de exemplo e o que nunca entra na pasta `fixtures/` |
 
 Documentos do projeto (na raiz, fora deste repositório):
@@ -309,6 +313,15 @@ nem tudo está ligado. Nada disto foi escondido: cada item tem um
 - **Tudo offline:** nenhuma chamada de rede no runtime, nenhuma
   telemetria, nenhum download em build sem avisar.
 - **Não destruir o acervo:** este módulo não edita áudio. Ponto.
+- **Tema claro por omissão, personalizável por operador (Material
+  Design 3):** temas embutidos (Claro, Escuro, Estúdio, Alto
+  contraste) + papéis Material próprios (primária, secundária,
+  terciária, superfície, variante de superfície, texto, erro/"no ar")
+  no seletor do cabeçalho. Tokens documentados em `docs/TEMA.md`
+  (papéis de cor, tipografia, forma, elevação, componentes, ícones)
+  para os outros módulos da suíte reutilizarem. O tema ativo
+  guarda-se em `localStorage` (chave `make-it:tema`); não há backend
+  de configuração neste app. Ver `src/lib/tema.ts`.
 - **Nunca subir áudio real:** o `.gitignore` bloqueia `.mp3`, `.wav`,
   `.flac`, `.ogg`, `.opus`, `.m4a`, `.mp4`, `.wma` e `.aac`. Os
   fixtures são só `.txt`.
@@ -316,4 +329,4 @@ nem tudo está ligado. Nada disto foi escondido: cada item tem um
 ---
 
 *Make It! 0.1.0 — scaffold. Projeto de automação de rádio (Play It! +
-Make It! + Record It!), uso interno na emissora. Licença MIT.*
+Make It! + Record It!), uso interno na emissora. Criador: Roberto Oliveira de Lima Junior. Licença MIT.*
