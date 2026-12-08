@@ -5,29 +5,109 @@
 //! escrever passam pelo parser canónico do core (ou pelo sistema de
 //! ficheiros, no caso de ler/escrever), e a UI só recebe o resultado.
 //!
-//! Contratos usados do `radio_core` (nomes EXATOS — ver README.md):
-//! - `radio_core::map_parser::{parse_map, parse_grade_blocks}`
-//! - `radio_core::map_parser::{MapFile, MapItemKind, ParseError}`
-//! - `radio_core::schedule::{Block, BlockMode}`
+//! Contratos usados do `radio_core` (nomes EXATOS, verificados contra
+//! o core real 0.1.0 com `cargo check` em 08/12/2026):
+//! - `radio_core::map_parser::parse_map(&str) -> (MapFile, Vec<ParseError>)`
+//! - `radio_core::map_parser::parse_grade_blocks(&str) -> (Vec<GradeBlock>, Vec<ParseError>)`
+//! - `radio_core::map_parser::{MapFile, MapItemKind, ParseError, GradeBlock}`
+//! - `radio_core::schedule::{Block, BlockMode}` (blocos operacionais
+//!   FIXO/LOCKED/DESCARTE — não confundir com `GradeBlock`, que é o
+//!   bloco da grade musical semanal)
 //! - `radio_core::track::Track`
 //!
-//! TODO (confirmar quando o `radio-core` aterrar — ver README.md §
-//! "O que ficou como esqueleto / TODO"): as assinaturas exatas
-//! assumidas aqui são `parse_map(&str) -> Result<MapFile, ParseError>`
-//! e `parse_grade_blocks(&str) -> Result<Vec<Block>, ParseError>`,
-//! com `ParseError` a incluir o nº da linha na sua mensagem
-//! (`Display`). Se o core expuser as assinaturas de outra forma,
-//! ajustar SÓ este ficheiro — a UI (`src/lib/api.ts`) não muda.
-//! Os tipos `MapFile`, `MapItemKind`, `Block`, `BlockMode` e `Track`
-//! estão importados abaixo para o compilador garantir que os nomes
-//! do contrato existem; as verificações por item (ficheiro em falta,
-//! código desconhecido por item) que precisam dos campos internos
-//! de `MapFile` ficam para a fatia seguinte, quando o core estiver
-//! estável.
+//! Os erros do parser são **não-fatais** por desenho: um código
+//! desconhecido ou uma linha mal formada nunca impede a leitura do
+//! resto do mapa. Por isso `validar_mapa`/`validar_grade` devolvem a
+//! lista de avisos (cada aviso inclui o nº da linha); uma lista vazia
+//! significa "sem problemas". `escrever_mapa` recusa-se a escrever
+//! quando há avisos, para nunca gravar um ficheiro inválido por cima
+//! de um mapa que está no ar. As verificações por item que precisam
+//! de resolver código → ficheiro (ficheiro em falta, repetições de
+//! artista/música) ficam para a fatia seguinte — precisam do índice
+//! do acervo no core.
 
 use radio_core::map_parser::{parse_grade_blocks, parse_map, MapFile, MapItemKind, ParseError};
 use radio_core::schedule::{Block, BlockMode};
 use radio_core::track::Track;
+use radio_core::{CodigoPersonalizado, FsFileStore, Pastas, RegistroCodigos, Resolucao, Resolver};
+use serde::{Deserialize, Serialize};
+use std::path::{Path, PathBuf};
+
+/// Uma pasta registada (a mesma forma que a UI usa em `lib/txt.ts`).
+///
+/// `caminho` é absoluto ou relativo à pasta base da rádio. O
+/// `pastas.json` vive na pasta base da rádio e é a fonte da verdade
+/// das pastas no Make It! (guia §7); o Play It! usa as pastas
+/// padrão (`Musicas/Vinhetas/Comerciais/…`) dentro da mesma base.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PastaRegistada {
+    pub codigo: String,
+    pub nome: String,
+    pub caminho: String,
+    pub tipo: String,
+}
+
+/// As 6 pastas padrão da rádio (guia §7), quando não há `pastas.json`.
+fn pastas_padrao(pasta_base: &Path) -> Vec<PastaRegistada> {
+    let base = pasta_base.to_string_lossy().to_string();
+    vec![
+        PastaRegistada {
+            codigo: "MUS_FM".to_string(),
+            nome: "Músicas FM".to_string(),
+            caminho: format!("{base}/Musicas"),
+            tipo: "musica".to_string(),
+        },
+        PastaRegistada {
+            codigo: "VIN".to_string(),
+            nome: "Vinhetas".to_string(),
+            caminho: format!("{base}/Vinhetas"),
+            tipo: "vinheta".to_string(),
+        },
+        PastaRegistada {
+            codigo: "COM".to_string(),
+            nome: "Comerciais".to_string(),
+            caminho: format!("{base}/Comerciais"),
+            tipo: "comercial".to_string(),
+        },
+        PastaRegistada {
+            codigo: "TRI".to_string(),
+            nome: "Trilhas".to_string(),
+            caminho: format!("{base}/Trilhas"),
+            tipo: "trilha".to_string(),
+        },
+        PastaRegistada {
+            codigo: "HC".to_string(),
+            nome: "Hora certa".to_string(),
+            caminho: format!("{base}/HoraCerta"),
+            tipo: "hora_certa".to_string(),
+        },
+        PastaRegistada {
+            codigo: "TXT".to_string(),
+            nome: "Textos ao vivo".to_string(),
+            caminho: format!("{base}/Textos"),
+            tipo: "texto".to_string(),
+        },
+    ]
+}
+
+fn caminho_pastas_json(pasta_base: &Path) -> PathBuf {
+    pasta_base.join("pastas.json")
+}
+
+fn caminho_codigos_json(pasta_base: &Path) -> PathBuf {
+    pasta_base.join("codigos.json")
+}
+
+/// Lê o registro de códigos da pasta base (`codigos.json`, quando
+/// existe; sem ele, os 4 padrões VH/VHC/HC/TEMP).
+fn registro_da_pasta(pasta_base: &Path) -> Result<RegistroCodigos, String> {
+    let caminho = caminho_codigos_json(pasta_base);
+    if caminho.exists() {
+        RegistroCodigos::carregar_de_ficheiro(&caminho)
+    } else {
+        Ok(RegistroCodigos::padrao())
+    }
+}
 
 /// Garante, em tempo de compilação, que os nomes do contrato com o
 /// `radio-core` existem com estes caminhos. Se o core mudar um nome,
@@ -36,17 +116,19 @@ fn _verificar_contrato(_mapa: &MapFile, _tipo: &MapItemKind, _erro: &ParseError)
 fn _verificar_contrato_grade(_blocos: &[Block], _modo: &BlockMode) {}
 fn _verificar_contrato_track(_faixa: &Track) {}
 
+/// Formata um erro do parser como aviso legível, com o nº da linha.
+fn aviso(erro: &ParseError) -> String {
+    format!("Linha {}: {}", erro.line, erro.message)
+}
+
 /// Valida um mapa comercial com o parser canónico do `radio-core`.
 ///
 /// Devolve a lista de avisos (cada aviso inclui o nº da linha).
 /// Um mapa sem avisos devolve uma lista vazia — e NÃO um erro.
-/// Erro de formato devolve `Err` com a mensagem do parser.
 #[tauri::command]
 fn validar_mapa(texto: String) -> Result<Vec<String>, String> {
-    match parse_map(&texto) {
-        Ok(_mapa) => Ok(vec![]),
-        Err(erro) => Err(format!("Mapa inválido: {erro}")),
-    }
+    let (_mapa, erros) = parse_map(&texto);
+    Ok(erros.iter().map(aviso).collect())
 }
 
 /// Valida uma grade musical com o parser canónico do `radio-core`.
@@ -55,10 +137,8 @@ fn validar_mapa(texto: String) -> Result<Vec<String>, String> {
 /// Uma grade sem avisos devolve uma lista vazia.
 #[tauri::command]
 fn validar_grade(texto: String) -> Result<Vec<String>, String> {
-    match parse_grade_blocks(&texto) {
-        Ok(_blocos) => Ok(vec![]),
-        Err(erro) => Err(format!("Grade inválida: {erro}")),
-    }
+    let (_blocos, erros) = parse_grade_blocks(&texto);
+    Ok(erros.iter().map(aviso).collect())
 }
 
 /// Lê um ficheiro `.txt` do disco (mapa ou grade) e devolve o texto.
@@ -68,9 +148,8 @@ fn validar_grade(texto: String) -> Result<Vec<String>, String> {
 /// a UI recebe — comentários e ordem incluídos.
 #[tauri::command]
 fn ler_mapa(caminho: String) -> Result<String, String> {
-    std::fs::read_to_string(&caminho).map_err(|erro| {
-        format!("Não foi possível ler o ficheiro \"{caminho}\": {erro}")
-    })
+    std::fs::read_to_string(&caminho)
+        .map_err(|erro| format!("Não foi possível ler o ficheiro \"{caminho}\": {erro}"))
 }
 
 /// Escreve um ficheiro `.txt` no disco (mapa ou grade).
@@ -78,22 +157,142 @@ fn ler_mapa(caminho: String) -> Result<String, String> {
 /// Valida o conteúdo com o parser canónico ANTES de escrever, para
 /// nunca gravar um ficheiro inválido por cima de um mapa que está no
 /// ar. Se o texto parecer uma grade (linhas `BLOCO ...`), valida como
-/// grade; caso contrário, valida como mapa comercial.
+/// grade; caso contrário, valida como mapa comercial. Qualquer aviso
+/// do parser impede a escrita — a mensagem lista os avisos.
 #[tauri::command]
 fn escrever_mapa(caminho: String, conteudo: String) -> Result<(), String> {
     let parece_grade = conteudo
         .lines()
         .any(|linha| linha.trim_start().starts_with("BLOCO "));
-    let valido = if parece_grade {
-        parse_grade_blocks(&conteudo).map(|_| ()).map_err(|e| e.to_string())
+    let erros = if parece_grade {
+        let (_blocos, erros) = parse_grade_blocks(&conteudo);
+        erros
     } else {
-        parse_map(&conteudo).map(|_| ()).map_err(|e| e.to_string())
+        let (_mapa, erros) = parse_map(&conteudo);
+        erros
     };
-    if let Err(erro) = valido {
-        return Err(format!("Conteúdo inválido — ficheiro NÃO guardado: {erro}"));
+    if !erros.is_empty() {
+        let lista: Vec<String> = erros.iter().map(aviso).collect();
+        return Err(format!(
+            "Conteúdo inválido — ficheiro NÃO guardado:\n{}",
+            lista.join("\n")
+        ));
     }
     std::fs::write(&caminho, conteudo)
         .map_err(|erro| format!("Não foi possível escrever o ficheiro \"{caminho}\": {erro}"))
+}
+
+/// Valida um mapa comercial contra os ficheiros no disco: além dos
+/// avisos do parser, lista cada item cujo ficheiro não existe nas
+/// pastas registadas ("em falta" antes de ir ao ar, guia §5.1).
+///
+/// `pasta_base` é a pasta da rádio (com `Musicas/Vinhetas/Comerciais/…`
+/// e, quando existir, `codigos.json`).
+#[tauri::command]
+fn validar_mapa_com_ficheiros(texto: String, pasta_base: String) -> Result<Vec<String>, String> {
+    let base = PathBuf::from(&pasta_base);
+    let registro = registro_da_pasta(&base)?;
+    let (mapa, erros) = radio_core::parse_map_com_registro(&texto, &registro);
+    let mut avisos: Vec<String> = erros.iter().map(aviso).collect();
+    let pastas = Pastas::nova(base.clone());
+    let ficheiros = FsFileStore;
+    let mut resolver = Resolver::novo(&pastas, &registro, &ficheiros, 0);
+    for entrada in &mapa.entries {
+        for item in &entrada.items {
+            let resolvido = resolver.resolver_item(&item.kind, entrada.hour, entrada.minute);
+            match resolvido {
+                Some(Resolucao::Audio(_)) | Some(Resolucao::Texto(_)) => {}
+                None => {
+                    avisos.push(format!(
+                        "Linha {}: \"{}\" — ficheiro em falta nas pastas da rádio",
+                        entrada.line, item.raw
+                    ));
+                }
+            }
+        }
+    }
+    Ok(avisos)
+}
+
+/// Lista as pastas registadas (`pastas.json` na pasta base; sem ele,
+/// as 6 pastas padrão).
+#[tauri::command]
+fn listar_pastas(pasta_base: String) -> Result<Vec<PastaRegistada>, String> {
+    let base = PathBuf::from(&pasta_base);
+    let caminho = caminho_pastas_json(&base);
+    if caminho.exists() {
+        let texto = std::fs::read_to_string(&caminho)
+            .map_err(|e| format!("Não foi possível ler {}: {e}", caminho.display()))?;
+        serde_json::from_str(&texto)
+            .map_err(|e| format!("pastas.json inválido em {}: {e}", caminho.display()))
+    } else {
+        Ok(pastas_padrao(&base))
+    }
+}
+
+/// Guarda as pastas registadas em `pastas.json` na pasta base.
+#[tauri::command]
+fn guardar_pastas(pasta_base: String, pastas: Vec<PastaRegistada>) -> Result<(), String> {
+    let base = PathBuf::from(&pasta_base);
+    let caminho = caminho_pastas_json(&base);
+    let json = serde_json::to_string_pretty(&pastas)
+        .map_err(|e| format!("Não foi possível serializar as pastas: {e}"))?;
+    std::fs::write(&caminho, json)
+        .map_err(|e| format!("Não foi possível escrever {}: {e}", caminho.display()))
+}
+
+// ─── Cadastro de Códigos ────────────────────────────────────────────────
+// A tela "Cadastro de Códigos" (guia §5.1): criar/editar/remover
+// códigos personalizados (ex.: VHTV, VHTVP1, VHTVP2) no registro
+// `codigos.json` da pasta base, com validação contra o parser do
+// radio-core. Os 4 padrões (VH/VHC/HC/TEMP) não podem ser removidos
+// nem editados — vêm sempre do `RegistroCodigos::padrao()`.
+
+/// Todos os códigos conhecidos: os 4 padrões + os personalizados.
+#[tauri::command]
+fn listar_codigos(pasta_base: String) -> Result<Vec<CodigoPersonalizado>, String> {
+    let base = PathBuf::from(&pasta_base);
+    let registro = registro_da_pasta(&base)?;
+    Ok(registro.todos().into_iter().cloned().collect())
+}
+
+/// Valida um código e devolve-o normalizado (maiúsculas).
+/// Rejeita: vazio, > 10 caracteres, caracteres fora de `A–Z0–9`,
+/// reservados (VH/VHC/HC/TEMP) e códigos só numéricos.
+#[tauri::command]
+fn validar_codigo(codigo: String) -> Result<String, String> {
+    radio_core::codigos::validar_codigo(&codigo)
+}
+
+/// Guarda (cria ou substitui) um código personalizado no registro
+/// e devolve a lista completa de códigos.
+#[tauri::command]
+fn guardar_codigo(
+    pasta_base: String,
+    codigo: CodigoPersonalizado,
+) -> Result<Vec<CodigoPersonalizado>, String> {
+    let base = PathBuf::from(&pasta_base);
+    let mut registro = registro_da_pasta(&base)?;
+    // Substituir = remover o antigo e adicionar o novo.
+    registro.remover(&codigo.codigo);
+    registro.adicionar(codigo)?;
+    registro.guardar_em_ficheiro(caminho_codigos_json(&base))?;
+    Ok(registro.todos().into_iter().cloned().collect())
+}
+
+/// Remove um código personalizado (os padrões não podem ser removidos)
+/// e devolve a lista completa de códigos.
+#[tauri::command]
+fn remover_codigo(pasta_base: String, codigo: String) -> Result<Vec<CodigoPersonalizado>, String> {
+    let base = PathBuf::from(&pasta_base);
+    let mut registro = registro_da_pasta(&base)?;
+    if !registro.remover(&codigo) {
+        return Err(format!(
+            "O código \"{codigo}\" não pode ser removido (é um dos 4 padrões ou não existe)."
+        ));
+    }
+    registro.guardar_em_ficheiro(caminho_codigos_json(&base))?;
+    Ok(registro.todos().into_iter().cloned().collect())
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -103,7 +302,14 @@ pub fn run() {
             validar_mapa,
             validar_grade,
             ler_mapa,
-            escrever_mapa
+            escrever_mapa,
+            validar_mapa_com_ficheiros,
+            listar_pastas,
+            guardar_pastas,
+            listar_codigos,
+            validar_codigo,
+            guardar_codigo,
+            remover_codigo
         ])
         .run(tauri::generate_context!())
         .expect("erro ao correr a aplicação Make It!");
