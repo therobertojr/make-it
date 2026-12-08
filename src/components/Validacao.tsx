@@ -8,6 +8,7 @@ import {
 } from "../lib/txt";
 import { validarGrade, validarMapa, validarMapaComFicheiros } from "../lib/api";
 import { gerarGradeTxt, DIAS_SEMANA, NOME_DIA } from "../lib/txt";
+import Icone from "./Icone";
 
 interface Propriedades {
   textoMapa: string;
@@ -121,7 +122,7 @@ export default function Validacao({ textoMapa, blocos, pastas, pastaBase }: Prop
           )}
         </p>
         <button className="primario" onClick={validarComCore} disabled={aValidar}>
-          {aValidar ? "A validar…" : "Validar tudo com o radio-core"}
+          <Icone nome="verificar" tamanho={18} />{aValidar ? "A validar…" : "Validar tudo com o radio-core"}
         </button>
         {erroCore && <p className="problema">{erroCore}</p>}
       </div>
