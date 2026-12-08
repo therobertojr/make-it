@@ -29,9 +29,13 @@
 use radio_core::map_parser::{parse_grade_blocks, parse_map, MapFile, MapItemKind, ParseError};
 use radio_core::schedule::{Block, BlockMode};
 use radio_core::track::Track;
-use radio_core::{CodigoPersonalizado, FsFileStore, Pastas, RegistroCodigos, Resolucao, Resolver};
+use radio_core::{
+    CodigoPersonalizado, FicheiroRegistado, FsFileStore, Pastas, RegistroCodigos,
+    RegistroFicheiros, Resolucao, Resolver, NOME_FICHEIRO_REGISTO,
+};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 /// Uma pasta registada (a mesma forma que a UI usa em `lib/txt.ts`).
 ///
@@ -122,7 +126,7 @@ fn caminho_codigos_json(pasta_base: &Path) -> PathBuf {
 }
 
 /// Lê o registro de códigos da pasta base (`codigos.json`, quando
-/// existe; sem ele, os 4 padrões VH/VHC/HC/TEMP).
+/// existe; sem ele, os 3 padrões VH/VHC/HC).
 fn registro_da_pasta(pasta_base: &Path) -> Result<RegistroCodigos, String> {
     let caminho = caminho_codigos_json(pasta_base);
     if caminho.exists() {
@@ -209,6 +213,13 @@ fn escrever_mapa(caminho: String, conteudo: String) -> Result<(), String> {
 /// avisos do parser, lista cada item cujo ficheiro não existe nas
 /// pastas registadas ("em falta" antes de ir ao ar, guia §5.1).
 ///
+/// A verificação de validade usa o cadastro central (`registos.json`)
+/// e a hora atual: um item cujo ficheiro registado está fora da
+/// validade não aparece como "em falta" — aparece como "fora da
+/// validade", com o motivo que o resolvedor regista (o Play It!
+/// salta esse item no ar). Sem `registos.json`, não há verificação
+/// de validade (compatibilidade com o acervo antigo).
+///
 /// `pasta_base` é a pasta da rádio (com `Musicas/Vinhetas/Comerciais/…`
 /// e, quando existir, `codigos.json`).
 #[tauri::command]
@@ -219,22 +230,46 @@ fn validar_mapa_com_ficheiros(texto: String, pasta_base: String) -> Result<Vec<S
     let mut avisos: Vec<String> = erros.iter().map(aviso).collect();
     let pastas = Pastas::nova(base.clone());
     let ficheiros = FsFileStore;
+    let registros = RegistroFicheiros::carregar_de_ficheiro(base.join(NOME_FICHEIRO_REGISTO))?;
+    let agora = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
     let mut resolver = Resolver::novo(&pastas, &registro, &ficheiros, 0);
+    resolver.com_registros(&registros, agora);
     for entrada in &mapa.entries {
         for item in &entrada.items {
             let resolvido = resolver.resolver_item(&item.kind, entrada.hour, entrada.minute);
             match resolvido {
                 Some(Resolucao::Audio(_)) | Some(Resolucao::Texto(_)) => {}
                 None => {
-                    avisos.push(format!(
-                        "Linha {}: \"{}\" — ficheiro em falta nas pastas da rádio",
-                        entrada.line, item.raw
-                    ));
+                    if let Some(motivo) = resolver.motivo_ultimo_salto() {
+                        avisos.push(format!(
+                            "Linha {}: \"{}\" — fora da validade ({motivo})",
+                            entrada.line, item.raw
+                        ));
+                    } else {
+                        avisos.push(format!(
+                            "Linha {}: \"{}\" — ficheiro em falta nas pastas da rádio",
+                            entrada.line, item.raw
+                        ));
+                    }
                 }
             }
         }
     }
     Ok(avisos)
+}
+
+/// Todos os ficheiros registados (`registos.json` na pasta base):
+/// tipo, código único e validade de cada um. É a mesma leitura que
+/// o Gestor do Play It! faz — o Make It! só consulta (o cadastro
+/// edita-se no Gestor). Sem o ficheiro, devolve lista vazia.
+#[tauri::command]
+fn listar_ficheiros_registados(pasta_base: String) -> Result<Vec<FicheiroRegistado>, String> {
+    let base = PathBuf::from(&pasta_base);
+    let registro = RegistroFicheiros::carregar_de_ficheiro(base.join(NOME_FICHEIRO_REGISTO))?;
+    Ok(registro.ficheiros)
 }
 
 /// Lista as pastas registadas (`pastas.json` na pasta base; sem ele,
@@ -268,10 +303,10 @@ fn guardar_pastas(pasta_base: String, pastas: Vec<PastaRegistada>) -> Result<(),
 // A tela "Cadastro de Códigos" (guia §5.1): criar/editar/remover
 // códigos personalizados (ex.: VHTV, VHTVP1, VHTVP2) no registro
 // `codigos.json` da pasta base, com validação contra o parser do
-// radio-core. Os 4 padrões (VH/VHC/HC/TEMP) não podem ser removidos
+// radio-core. Os 3 padrões (VH/VHC/HC) não podem ser removidos
 // nem editados — vêm sempre do `RegistroCodigos::padrao()`.
 
-/// Todos os códigos conhecidos: os 4 padrões + os personalizados.
+/// Todos os códigos conhecidos: os 3 padrões + os personalizados.
 #[tauri::command]
 fn listar_codigos(pasta_base: String) -> Result<Vec<CodigoPersonalizado>, String> {
     let base = PathBuf::from(&pasta_base);
@@ -327,6 +362,7 @@ pub fn run() {
             ler_mapa,
             escrever_mapa,
             validar_mapa_com_ficheiros,
+            listar_ficheiros_registados,
             listar_pastas,
             guardar_pastas,
             listar_codigos,
