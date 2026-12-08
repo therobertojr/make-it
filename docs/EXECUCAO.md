@@ -265,11 +265,19 @@ só através dos 4 comandos Tauri.
    - **Erros** (vermelho): têm de ser corrigidos. Ex.: código
      desconhecido (`ZZ`), bloco a usar uma pasta não registada.
    - **Avisos** (laranja): reveja. Ex.: buraco na grade.
-4. **Leia também "Verificações pendentes"**: neste scaffold, a
-   validação NÃO verifica ficheiros em falta no disco nem repetições
-   de artista — está escrito na própria aba, para ninguém pensar
-   que "0 problemas" significa "tudo certo no ar". Confirme à mão
-   que os comerciais do dia existem na pasta (ver §7.3).
+   - **Avisos do radio-core** (abaixo): incluem os ficheiros em falta
+     no disco e os itens **fora da validade** à hora atual — um
+     comercial cujo registo expirou não vai ao ar (o Play It! salta o
+     item); corrija a validade no Gestor do Play It! ou tire o código
+     do mapa.
+4. **Leia também "Verificações pendentes"**: a validação NÃO verifica
+   repetições de artista — está escrito na própria aba, para ninguém
+   pensar que "0 problemas" significa "tudo certo no ar".
+
+Os ficheiros registados (tipo, código único, validade) consultam-se
+na aba **Cadastro de Códigos**, secção **Ficheiros registados**. O
+cadastro edita-se no Gestor do Play It! (ou no Registrar); aqui só se
+consulta.
 
 ### Passo 5 — Publicar o .txt (2 minutos)
 
