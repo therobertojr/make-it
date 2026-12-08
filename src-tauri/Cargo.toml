@@ -2,7 +2,7 @@
 name = "make-it"
 version = "0.1.0"
 description = "Make It! — Editor de grade musical e mapa comercial de rádio (opcional)"
-authors = ["Roberto"]
+authors = ["Roberto Oliveira de Lima Junior"]
 edition = "2021"
 
 # Ver `src-tauri/src/lib.rs` para a convenção de nomes: a biblioteca
