@@ -81,7 +81,6 @@ da linha fica escuro no claro e claro no escuro.
 | Trilha | `#EA580C` | `#FB923C` |
 | Locução | `#0D9488` | `#2DD4BF` |
 | Hora certa | `#475569` | `#94A3B8` |
-| Temperatura | `#0891B2` | `#22D3EE` |
 | Texto ao vivo | `#7C3AED` | `#A78BFA` |
 | Pausa / comando | `#6B7280` | `#9CA3AF` |
 
