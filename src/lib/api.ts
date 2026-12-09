@@ -6,13 +6,22 @@
  * `invoke` e devolve o resultado — nenhuma lógica de rádio aqui.
  *
  * Os comandos existem em `src-tauri/src/lib.rs`:
- * - validar_mapa(texto)    -> Result<Vec<String>, String>
- * - validar_grade(texto)   -> Result<Vec<String>, String>
+ * - validar_mapa(texto, pasta_base) -> Result<Vec<String>, String>
+ * - validar_grade(texto, pasta_base) -> Result<Vec<String>, String>
+ *   (com o registro de códigos da pasta base — N2: um item fixo com
+ *   código personalizado registado é válido)
  * - ler_mapa(caminho)      -> Result<String, String>
- * - escrever_mapa(caminho, conteudo) -> Result<(), String>
+ * - escrever_mapa(caminho, conteudo, pasta_base) -> Result<Vec<String>, String>
+ *   (devolve os avisos não-fatais; uma grade BLOCO + itens fixos é
+ *   válida — a recusa de "ficheiro misto" (AU-M14) morreu com o A1)
+ * - existe_ficheiro(caminho) -> bool (confirmar antes de escrever
+ *   por cima — AU-M36)
  * - validar_mapa_com_ficheiros(texto, pasta_base) -> Result<Vec<String>, String>
  * - listar_ficheiros_registados(pasta_base) -> Result<FicheiroRegistado[], String>
  * - listar_pastas(pasta_base) / guardar_pastas(pasta_base, pastas)
+ *   -> listar_pastas devolve { pastas, origem: "ficheiro" | "padrao" };
+ *   um pastas.json inválido é erro (AU-A2) e guardar_pastas recusa
+ *   escrever por cima dele
  * - listar_codigos(pasta_base) -> Result<CodigoPersonalizado[], String>
  * - validar_codigo(codigo) -> Result<String, String>
  * - guardar_codigo(pasta_base, codigo) / remover_codigo(pasta_base, codigo)
@@ -26,14 +35,21 @@ import { invoke } from "@tauri-apps/api/core";
 /** Avisos devolvidos pela validação do `radio-core` (com nº da linha). */
 export type AvisoValidacao = string;
 
-/** Valida um mapa comercial com o parser canónico do `radio-core`. */
-export async function validarMapa(texto: string): Promise<AvisoValidacao[]> {
-  return invoke<AvisoValidacao[]>("validar_mapa", { texto });
+/**
+ * Valida um mapa comercial com o parser canónico do `radio-core`.
+ * Usa o registro de códigos da pasta base (`codigos.json`, quando
+ * existe; sem ele, os 3 padrões VH/VHC/HC): um código personalizado
+ * registado (ex.: `VHTV`) é aceite (AU-C4). Sem pasta base, usa só
+ * os padrões.
+ */
+export async function validarMapa(texto: string, pastaBase: string): Promise<AvisoValidacao[]> {
+  return invoke<AvisoValidacao[]>("validar_mapa", { texto, pastaBase });
 }
 
-/** Valida uma grade musical com o parser canónico do `radio-core`. */
-export async function validarGrade(texto: string): Promise<AvisoValidacao[]> {
-  return invoke<AvisoValidacao[]>("validar_grade", { texto });
+/** Valida uma grade musical com o parser canónico do `radio-core`
+ * (com o registro de códigos da pasta base — N2). */
+export async function validarGrade(texto: string, pastaBase: string): Promise<AvisoValidacao[]> {
+  return invoke<AvisoValidacao[]>("validar_grade", { texto, pastaBase });
 }
 
 /** Lê um ficheiro `.txt` do disco (mapa ou grade). */
@@ -42,13 +58,25 @@ export async function lerMapa(caminho: string): Promise<string> {
 }
 
 /**
- * Escreve um ficheiro `.txt` no disco.
+ * Escreve um ficheiro `.txt` no disco e devolve os avisos do parser.
  * O comando Tauri valida o conteúdo com o parser do `radio-core`
- * ANTES de escrever, para nunca gravar um ficheiro inválido por cima
- * de um mapa que está no ar.
+ * ANTES de escrever, com o registro de códigos da pasta base
+ * (AU-C4). Os avisos são NÃO-FATAIS (AU-M14): o ficheiro é escrito
+ * na mesma e os avisos vêm aqui para a UI os mostrar. Uma grade com
+ * blocos e itens fixos é válida (A1) — já não é "conteúdo misto".
  */
-export async function escreverMapa(caminho: string, conteudo: string): Promise<void> {
-  return invoke<void>("escrever_mapa", { caminho, conteudo });
+export async function escreverMapa(
+  caminho: string,
+  conteudo: string,
+  pastaBase: string,
+): Promise<string[]> {
+  return invoke<string[]>("escrever_mapa", { caminho, conteudo, pastaBase });
+}
+
+/** Diz se um ficheiro já existe no disco (AU-M36: confirmar antes
+ * de escrever por cima). */
+export async function existeFicheiro(caminho: string): Promise<boolean> {
+  return invoke<boolean>("existe_ficheiro", { caminho });
 }
 
 /**
@@ -109,9 +137,18 @@ export interface PastaRegistadaApi {
   comando?: string | null;
 }
 
+/** Lista de pastas com a origem (AU-A2): "ficheiro" (leu o
+ * `pastas.json`) ou "padrao" (não há `pastas.json`; são as 6 padrão).
+ * Um `pastas.json` corrompido devolve erro — nunca as padrão em
+ * silêncio — para a primeira edição não apagar o original. */
+export interface ListaPastas {
+  pastas: PastaRegistadaApi[];
+  origem: string;
+}
+
 /** Lista as pastas registadas (`pastas.json` na pasta base). */
-export async function listarPastas(pastaBase: string): Promise<PastaRegistadaApi[]> {
-  return invoke<PastaRegistadaApi[]>("listar_pastas", { pastaBase });
+export async function listarPastas(pastaBase: string): Promise<ListaPastas> {
+  return invoke<ListaPastas>("listar_pastas", { pastaBase });
 }
 
 /** Guarda as pastas registadas em `pastas.json` na pasta base. */
@@ -189,4 +226,115 @@ export async function removerCodigo(
  */
 export function estaNoTauri(): boolean {
   return "__TAURI_INTERNALS__" in window || "__TAURI__" in window;
+}
+
+// ─── Login de operadores (item 0.4, AU-C3/AU-A1/AU-M12/AU-M41) ──────
+//
+// A app arranca em modo "sem operador": sem sessão, funciona como
+// Visitante (só leitura). A sessão vive só em memória no backend —
+// NÃO persiste entre arranques: o login é feito a cada arranque.
+// O hash da senha nunca sai do backend: a UI só recebe nome, nível
+// e o sinalizador `trocarSenha`.
+
+/** Nível de um operador: "admin" | "operador" | "visitante". */
+export type NivelOperador = "admin" | "operador" | "visitante";
+
+/** A sessão, tal como o backend a devolve (sem hash). */
+export interface SessaoInfo {
+  nome: string;
+  nivel: NivelOperador;
+  /** `true` enquanto a senha for temporária: a troca é obrigatória
+   *  antes de operar (ex.: primeiro login do Admin `admin`). */
+  trocarSenha: boolean;
+}
+
+/** Um operador na lista da tela de login (só ativos; sem hash). */
+export interface OperadorLogin {
+  nome: string;
+  nivel: NivelOperador;
+}
+
+/** Um operador para a vista de administração (sem hash). */
+export interface OperadorInfo {
+  nome: string;
+  nivel: NivelOperador;
+  ativo: boolean;
+  trocarSenha: boolean;
+}
+
+/** Rótulo legível do nível. */
+export const ROTULO_NIVEL: Record<NivelOperador, string> = {
+  admin: "Admin",
+  operador: "Operador",
+  visitante: "Visitante",
+};
+
+/** Operadores ativos para a lista da tela de login. */
+export async function listarOperadoresLogin(): Promise<OperadorLogin[]> {
+  return invoke<OperadorLogin[]>("listar_operadores_login");
+}
+
+/** Autentica um operador e abre a sessão (só em memória). */
+export async function iniciarSessaoOperador(
+  nome: string,
+  senha: string,
+): Promise<SessaoInfo> {
+  return invoke<SessaoInfo>("iniciar_sessao_operador", { nome, senha });
+}
+
+/** A sessão atual (`null` = sem operador, modo Visitante). */
+export async function sessaoOperadorAtual(): Promise<SessaoInfo | null> {
+  return invoke<SessaoInfo | null>("sessao_operador_atual");
+}
+
+/** Termina a sessão (logout): a app volta ao modo Visitante. */
+export async function terminarSessaoOperador(): Promise<void> {
+  return invoke<void>("terminar_sessao_operador");
+}
+
+/** Altera a própria senha (precisa da senha atual). */
+export async function alterarSenhaOperador(
+  nome: string,
+  senhaAtual: string,
+  senhaNova: string,
+): Promise<SessaoInfo> {
+  return invoke<SessaoInfo>("alterar_senha_operador", {
+    nome,
+    senhaAtual,
+    senhaNova,
+  });
+}
+
+/** Todos os operadores (só Admin): vista de administração. */
+export async function listarOperadores(): Promise<OperadorInfo[]> {
+  return invoke<OperadorInfo[]>("listar_operadores");
+}
+
+/** Cria um operador (só Admin) e devolve a lista atualizada. */
+export async function criarOperador(
+  nome: string,
+  senha: string,
+  nivel: NivelOperador,
+): Promise<OperadorInfo[]> {
+  return invoke<OperadorInfo[]>("criar_operador", { nome, senha, nivel });
+}
+
+/** Ativa um operador desativado (só Admin). */
+export async function ativarOperador(nome: string): Promise<OperadorInfo[]> {
+  return invoke<OperadorInfo[]>("ativar_operador", { nome });
+}
+
+/** Desativa um operador (só Admin). */
+export async function desativarOperador(nome: string): Promise<OperadorInfo[]> {
+  return invoke<OperadorInfo[]>("desativar_operador", { nome });
+}
+
+/** Repõe a senha de um operador (só Admin, sem exigir a senha
+ *  atual): a senha reposta é temporária e o operador tem de
+ *  trocá-la no próximo login. */
+export async function reporSenhaOperador(
+  nome: string,
+  novaSenha: string,
+): Promise<void> {
+  return invoke<void>("repor_senha_operador", { nome, novaSenha });
 }
