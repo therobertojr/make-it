@@ -1,13 +1,12 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { PastaRegistada, TipoPasta } from "../lib/txt";
+import { escolherPasta } from "../lib/dialogos";
 import Icone from "./Icone";
 
 interface Propriedades {
   pastas: PastaRegistada[];
   aoMudarPastas: (pastas: PastaRegistada[]) => void;
 }
-
-const CHAVE_ARMAZENAMENTO = "make-it:pastas";
 /** Os 9 tipos do Gestor do Play It! — manter igual (ver lib/txt.ts).
  * A temperatura foi descontinuada em 08/12/2026; pastas antigas com
  * esse tipo mostram-se como "Temperatura (descontinuada)". */
@@ -48,6 +47,19 @@ const COMPORTAMENTO_TIPO: Record<TipoPasta, string> = {
   comando: "Guarda uma linha de comando (ex.: SAT ON). Execução ainda não implementada.",
 };
 
+/** Aviso de criação (AU-M35) para os tipos que o motor ainda não
+ * executa: o operador vê o aviso ANTES de registar a pasta, para
+ * não configurar "SAT ON" a achar que o satélite vai ligar e só
+ * descobrir no ar que nada acontece. */
+const AVISO_TIPO_NAO_EXECUTADO: Partial<Record<TipoPasta, string>> = {
+  comando:
+    "Atenção: a linha de comando guardada (ex.: SAT ON) ainda não é executada pelo motor — fica só registada. Não conte com ela no ar.",
+  pausa:
+    "Atenção: a pausa ainda não insere silêncio no ar — o motor ignora-a por agora.",
+  locucao:
+    "Atenção: locuções comportam-se como música no motor por agora (sorteio); não há tratamento próprio de locução.",
+};
+
 /** Exemplos iniciais — as pastas que o guia §7 usa no disco. */
 export const PASTAS_EXEMPLO: PastaRegistada[] = [
   { codigo: "MUS_FM", nome: "Músicas FM", caminho: "C:\\Radio\\Musicas_FM", tipo: "musica" },
@@ -69,12 +81,12 @@ export const PASTAS_EXEMPLO: PastaRegistada[] = [
  * o comercial `55` é o ficheiro cujo nome começa por `0055` dentro
  * da pasta registada com o tipo "comercial".
  *
- * TODO (persistência): hoje as pastas são guardadas em
- * `localStorage` do WebView, para o scaffold funcionar sem backend.
- * O destino final, segundo o guia §7, é SQLite (`folders`) + um
- * `pastas.json` legível ao lado, partilhado com o Play It!. Quando o
- * `radio-core` expuser o registo de pastas, trocar o `localStorage`
- * por comandos Tauri. Ver README.md § "O que ficou como esqueleto / TODO".
+ * Persistência (AU-A2): as pastas vivem em `pastas.json` na pasta
+ * base, lidas e guardadas pelos comandos Tauri (`listar_pastas` /
+ * `guardar_pastas`) — o mesmo ficheiro que o Play It! lê. Não há
+ * `localStorage`: o que aqui se regista existe para o Play It!, e
+ * vice-versa. Um `pastas.json` inválido bloqueia a gravação até ser
+ * corrigido ou apagado manualmente (o `App` mostra o erro).
  */
 export default function CadastroPastas({ pastas, aoMudarPastas }: Propriedades) {
   const [codigo, setCodigo] = useState("");
@@ -84,30 +96,6 @@ export default function CadastroPastas({ pastas, aoMudarPastas }: Propriedades) 
   const [icone, setIcone] = useState("");
   const [comando, setComando] = useState("");
   const [erro, setErro] = useState<string | null>(null);
-
-  // Carregar do armazenamento local na primeira abertura.
-  useEffect(() => {
-    try {
-      const guardado = window.localStorage.getItem(CHAVE_ARMAZENAMENTO);
-      if (guardado) {
-        const lido = JSON.parse(guardado) as PastaRegistada[];
-        if (Array.isArray(lido) && lido.length > 0) aoMudarPastas(lido);
-      }
-    } catch {
-      // localStorage indisponível ou corrompido: manter os exemplos.
-    }
-    // Só na montagem — o `App` é dono da lista a partir daqui.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // Guardar sempre que a lista muda.
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(CHAVE_ARMAZENAMENTO, JSON.stringify(pastas));
-    } catch {
-      // Sem armazenamento local: as pastas vivem só nesta sessão.
-    }
-  }, [pastas]);
 
   function registar() {
     setErro(null);
@@ -180,6 +168,15 @@ export default function CadastroPastas({ pastas, aoMudarPastas }: Propriedades) 
           <div>
             <label htmlFor="pasta-caminho">Caminho no disco</label>
             <input id="pasta-caminho" value={caminho} onChange={(e) => setCaminho(e.target.value)} placeholder="C:\Radio\Musicas_FM" />
+            <button
+              type="button"
+              onClick={async () => {
+                const escolhida = await escolherPasta("Escolher a pasta no disco", caminho);
+                if (escolhida) setCaminho(escolhida);
+              }}
+            >
+              Escolher…
+            </button>
           </div>
           <div>
             <label htmlFor="pasta-icone">Ícone (nome do ficheiro, opcional)</label>
@@ -196,6 +193,9 @@ export default function CadastroPastas({ pastas, aoMudarPastas }: Propriedades) 
           </div>
         </div>
         <p className="dica">{COMPORTAMENTO_TIPO[tipo]}</p>
+        {AVISO_TIPO_NAO_EXECUTADO[tipo] && (
+          <p className="problema aviso">{AVISO_TIPO_NAO_EXECUTADO[tipo]}</p>
+        )}
         {erro && <p className="problema">{erro}</p>}
       </div>
 
@@ -221,9 +221,8 @@ export default function CadastroPastas({ pastas, aoMudarPastas }: Propriedades) 
           </tbody>
         </table>
         <p className="dica">
-          Nota: neste scaffold as pastas ficam guardadas no navegador interno da app (localStorage). O destino
-          final é o SQLite partilhado com o Play It! mais um <span className="codigo">pastas.json</span> legível
-          (guia §7) — ver o TODO no topo deste ficheiro.
+          Nota: as pastas ficam guardadas em <span className="codigo">pastas.json</span> na pasta base
+          da rádio — o mesmo ficheiro que o Play It! lê. Registe aqui e a pasta existe no ar.
         </p>
       </div>
     </div>

@@ -12,7 +12,6 @@ import {
   type ModoResolucao,
   type TipoCodigo,
 } from "../lib/api";
-import { CODIGOS_RESERVADOS } from "../lib/txt";
 import Icone from "./Icone";
 
 /**
@@ -226,6 +225,12 @@ export default function CadastroCodigos({ pastaBase }: Propriedades) {
       setErro("Escreva o código (ex.: VHTV).");
       return;
     }
+    // AU-M18: um código sem pasta faria o resolvedor sortear na pasta
+    // base inteira — recusar já aqui, antes de gravar.
+    if (pasta.trim() === "") {
+      setErro("Indique a pasta do código (relativa à pasta base, ex.: Vinhetas/Verao). Um código sem pasta não pode ser guardado.");
+      return;
+    }
     if (modo === "FicheiroExato" && padraoArquivo.trim() === "") {
       setErro("O modo Ficheiro exato exige o ficheiro (padrao_arquivo).");
       return;
@@ -298,8 +303,12 @@ export default function CadastroCodigos({ pastaBase }: Propriedades) {
     setAEditar(c.codigo);
   }
 
+  /** É um dos 3 padrões (VH/VHC/HC)? TEMP é reservado, não padrão
+   * (AU-B9): um código TEMP nunca chega aqui como padrão — o ramo
+   * antigo usava CODIGOS_RESERVADOS (que inclui TEMP) e marcava-o
+   * como padrão. */
   const ePadrao = (c: CodigoPersonalizado) =>
-    (CODIGOS_RESERVADOS as readonly string[]).includes(c.codigo);
+    CODIGOS_PADRAO.some((p) => p.codigo === c.codigo);
 
   return (
     <section aria-label="Cadastro de códigos">

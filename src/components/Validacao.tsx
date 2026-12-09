@@ -3,6 +3,7 @@ import {
   encontrarBuracos,
   validarMapaTxt,
   type BlocoGrade,
+  type ItemFixoGrade,
   type PastaRegistada,
   type Problema,
 } from "../lib/txt";
@@ -13,9 +14,14 @@ import Icone from "./Icone";
 interface Propriedades {
   textoMapa: string;
   blocos: BlocoGrade[];
+  /** Itens fixos da grade (A1) — a validação com o radio-core vê a
+   * grade completa, blocos + itens fixos. */
+  itensFixos: ItemFixoGrade[];
   pastas: PastaRegistada[];
   /** Pasta base da rádio (para validar ficheiros em falta no disco). */
   pastaBase: string;
+  /** Códigos personalizados registados (pré-visualização, AU-C4). */
+  codigosConhecidos: readonly string[];
 }
 
 interface ItemValidacao extends Problema {
@@ -39,7 +45,7 @@ interface ItemValidacao extends Problema {
  * no README.md e aparece abaixo como verificação pendente, para
  * ninguém pensar que "0 problemas" aqui significa "tudo certo no ar".
  */
-export default function Validacao({ textoMapa, blocos, pastas, pastaBase }: Propriedades) {
+export default function Validacao({ textoMapa, blocos, itensFixos, pastas, pastaBase, codigosConhecidos }: Propriedades) {
   const [avisosCore, setAvisosCore] = useState<string[]>([]);
   const [erroCore, setErroCore] = useState<string | null>(null);
   const [aValidar, setAValidar] = useState(false);
@@ -47,7 +53,7 @@ export default function Validacao({ textoMapa, blocos, pastas, pastaBase }: Prop
   const itens: ItemValidacao[] = useMemo(() => {
     const lista: ItemValidacao[] = [];
 
-    validarMapaTxt(textoMapa).forEach((problema) => {
+    validarMapaTxt(textoMapa, codigosConhecidos).forEach((problema) => {
       lista.push({ ...problema, origem: "Mapa comercial" });
     });
 
@@ -64,7 +70,10 @@ export default function Validacao({ textoMapa, blocos, pastas, pastaBase }: Prop
     });
     DIAS_SEMANA.forEach((dia) => {
       const doDia = blocos.filter((b) => b.dia === dia);
-      encontrarBuracos(doDia).forEach((buraco) => {
+      // N5: um dia só com itens fixos (sem blocos) é válido — sem
+      // o falso buraco de 24 h.
+      const fixosDoDia = itensFixos.filter((i) => i.dia === dia);
+      encontrarBuracos(doDia, fixosDoDia).forEach((buraco) => {
         lista.push({
           nivel: "aviso",
           linha: 0,
@@ -75,7 +84,7 @@ export default function Validacao({ textoMapa, blocos, pastas, pastaBase }: Prop
     });
 
     return lista;
-  }, [textoMapa, blocos, pastas]);
+  }, [textoMapa, blocos, itensFixos, pastas, codigosConhecidos]);
 
   const erros = itens.filter((i) => i.nivel === "erro").length;
   const avisos = itens.filter((i) => i.nivel === "aviso").length;
@@ -85,8 +94,8 @@ export default function Validacao({ textoMapa, blocos, pastas, pastaBase }: Prop
     setErroCore(null);
     try {
       const promessas: Array<Promise<string[]>> = [
-        validarMapa(textoMapa),
-        ...DIAS_SEMANA.map((dia) => validarGrade(gerarGradeTxt(dia, blocos))),
+        validarMapa(textoMapa, pastaBase),
+        ...DIAS_SEMANA.map((dia) => validarGrade(gerarGradeTxt(dia, blocos, itensFixos), pastaBase)),
       ];
       // Com pasta base, validar também ficheiros em falta no disco.
       if (pastaBase.trim() !== "") {

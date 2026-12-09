@@ -1,11 +1,18 @@
-import { useMemo, useRef, useState } from "react";
-import { gerarMapaTxt, parseMapaTxt, type LinhaMapa, type Problema } from "../lib/txt";
-import { escreverMapa, lerMapa, validarMapa } from "../lib/api";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { caminhoMapaPadrao, gerarMapaTxt, parseMapaTxt, type LinhaMapa, type Problema } from "../lib/txt";
+import { escreverMapa, existeFicheiro, lerMapa, validarMapa } from "../lib/api";
+import { escolherFicheiroTxt, guardarFicheiroTxt } from "../lib/dialogos";
 import Icone from "./Icone";
 
 interface Propriedades {
   texto: string;
   aoMudarTexto: (texto: string) => void;
+  /** Pasta base da rádio (para o registro de códigos, AU-C4). */
+  pastaBase: string;
+  /** Códigos personalizados registados (pré-visualização, AU-C4). */
+  codigosConhecidos: readonly string[];
+  /** `false` sem sessão de Operador/Admin: só leitura (AU-C3). */
+  podeGuardar?: boolean;
 }
 
 const TEXTO_INICIAL = `# Mapa comercial — segunda-feira, 2026-12-08
@@ -37,18 +44,43 @@ const TEXTO_INICIAL = `# Mapa comercial — segunda-feira, 2026-12-08
  * para cima/baixo). Não há ainda arrastar de comerciais da lista de
  * pastas para dentro do break — ver TODO no README.md.
  */
-export default function EditorMapa({ texto, aoMudarTexto }: Propriedades) {
+export default function EditorMapa({ texto, aoMudarTexto, pastaBase, codigosConhecidos, podeGuardar = true }: Propriedades) {
   const [modo, setModo] = useState<"tabela" | "texto">("tabela");
   const [novoHorario, setNovoHorario] = useState("12:00");
   const [caminho, setCaminho] = useState("");
   const [mensagem, setMensagem] = useState<string | null>(null);
   const [avisosCore, setAvisosCore] = useState<string[]>([]);
   const [erroCore, setErroCore] = useState<string | null>(null);
+  // AU-M36: guardar valida primeiro e confirma antes de escrever por
+  // cima. `erroGuardar` é o erro inline (nunca `alert()`).
+  const [erroGuardar, setErroGuardar] = useState<string | null>(null);
+  // Avisos da validação à espera de "Guardar mesmo assim" (AU-M14:
+  // avisos não-fatais não bloqueiam a escrita, mas o operador vê-os).
+  const [avisosPendentes, setAvisosPendentes] = useState<string[] | null>(null);
+  // O destino já existe e espera "Escrever por cima" / "Cancelar".
+  const [sobrescritaPendente, setSobrescritaPendente] = useState(false);
+  // Avisos que o `escrever_mapa` devolveu ao guardar (ficheiro escrito).
+  const [avisosGuardados, setAvisosGuardados] = useState<string[]>([]);
   const indiceArrastado = useRef<number | null>(null);
+
+  // Caminho por omissão do mapa do dia (AU-M20): com pasta base e
+  // sem caminho escrito, sugerir `Mapas/<AAAA-MM-DD>-<dia>.txt`.
+  // Só preenche quando o campo está vazio — nunca apaga o que o
+  // operador escreveu ou escolheu.
+  useEffect(() => {
+    if (pastaBase.trim() !== "" && caminho === "") {
+      setCaminho(caminhoMapaPadrao(pastaBase));
+    }
+    // Só quando a pasta base muda — o `caminho` é lido de propósito.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pastaBase]);
 
   // O texto pode estar vazio na primeira abertura: carregar o exemplo.
   const textoEfetivo = texto === "" ? TEXTO_INICIAL : texto;
-  const { linhas, problemas } = useMemo(() => parseMapaTxt(textoEfetivo), [textoEfetivo]);
+  const { linhas, problemas } = useMemo(
+    () => parseMapaTxt(textoEfetivo, codigosConhecidos),
+    [textoEfetivo, codigosConhecidos],
+  );
   const breaks = useMemo(
     () =>
       linhas
@@ -105,7 +137,7 @@ export default function EditorMapa({ texto, aoMudarTexto }: Propriedades) {
   async function validarComCore() {
     setErroCore(null);
     try {
-      setAvisosCore(await validarMapa(textoEfetivo));
+      setAvisosCore(await validarMapa(textoEfetivo, pastaBase));
       setMensagem("Validação com o radio-core concluída. Ver avisos abaixo.");
     } catch (erro) {
       setErroCore(`Não foi possível validar com o radio-core: ${String(erro)}`);
@@ -113,35 +145,111 @@ export default function EditorMapa({ texto, aoMudarTexto }: Propriedades) {
   }
 
   async function abrirFicheiro() {
+    setErroGuardar(null);
     if (!caminho.trim()) {
-      alert("Indique o caminho do ficheiro .txt a abrir (ex.: C:\\Radio\\Mapas\\2026-12-08-seg.txt).");
+      setErroGuardar("Indique o caminho do ficheiro .txt a abrir (ex.: C:\\Radio\\Mapas\\2026-12-08-seg.txt).");
       return;
     }
     try {
       aoMudarTexto(await lerMapa(caminho.trim()));
       setMensagem(`Ficheiro aberto: ${caminho.trim()}`);
     } catch (erro) {
+      setErroGuardar(`Não foi possível abrir o ficheiro: ${String(erro)}`);
+    }
+  }
+
+  /** Abre o seletor nativo de ficheiro (AU-A3) e lê o `.txt` escolhido. */
+  async function escolherEAbrirFicheiro() {
+    const escolhido = await escolherFicheiroTxt("Abrir mapa comercial (.txt)", caminho);
+    if (!escolhido) return;
+    setCaminho(escolhido);
+    try {
+      aoMudarTexto(await lerMapa(escolhido));
+      setMensagem(`Ficheiro aberto: ${escolhido}`);
+    } catch (erro) {
       setMensagem(`Não foi possível abrir o ficheiro: ${String(erro)}`);
     }
   }
 
-  async function guardarFicheiro() {
-    if (!caminho.trim()) {
-      alert("Indique o caminho onde guardar o .txt (ex.: C:\\Radio\\Mapas\\2026-12-08-seg.txt).");
+  /** Abre o seletor nativo "Guardar como" (AU-A3) e guarda lá o mapa. */
+  async function escolherEGuardarFicheiro() {
+    const escolhido = await guardarFicheiroTxt("Guardar mapa comercial (.txt)", caminho);
+    if (!escolhido) return;
+    setCaminho(escolhido);
+    await guardarFicheiro(escolhido, { avisos: false, sobrescrita: false });
+  }
+
+  /**
+   * Guardar o mapa (AU-M36 + AU-M14), por esta ordem:
+   * 1. caminho vazio → erro inline (nunca `alert()`);
+   * 2. validar com o radio-core: com avisos, mostra a lista e espera
+   *    "Guardar mesmo assim" (os avisos são não-fatais — AU-M14);
+   * 3. destino já existe → espera "Escrever por cima" / "Cancelar";
+   * 4. escrever; os avisos devolvidos ficam visíveis ("guardado com
+   *    avisos").
+   *
+   * N1 (3ª bateria): já NÃO há portão de "conteúdo misto" aqui — uma
+   * grade válida BLOCO + itens fixos era detetada como mista (qualquer
+   * linha `HH:MM` contava como "linha de mapa") e bloqueada, quando
+   * o backend aceitaria o mesmo conteúdo. A decisão é do parser
+   * canónico (`validarMapa` / `escrever_mapa`).
+   */
+  async function guardarFicheiro(
+    caminhoAlvo: string,
+    confirmacoes: { avisos: boolean; sobrescrita: boolean },
+  ) {
+    setErroGuardar(null);
+    const destino = caminhoAlvo.trim();
+    if (!destino) {
+      setErroGuardar("Indique o caminho onde guardar o .txt (ex.: C:\\Radio\\Mapas\\2026-12-08-seg.txt).");
       return;
     }
+    let avisos: string[];
     try {
-      await escreverMapa(caminho.trim(), textoEfetivo);
-      setMensagem(`Mapa guardado em: ${caminho.trim()}`);
+      avisos = await validarMapa(textoEfetivo, pastaBase);
     } catch (erro) {
-      setMensagem(`Não foi possível guardar: ${String(erro)}`);
+      setErroGuardar(`Não foi possível validar antes de guardar: ${String(erro)}`);
+      return;
     }
+    if (avisos.length > 0 && !confirmacoes.avisos) {
+      setAvisosPendentes(avisos);
+      return;
+    }
+    if (!confirmacoes.sobrescrita) {
+      try {
+        if (await existeFicheiro(destino)) {
+          setSobrescritaPendente(true);
+          return;
+        }
+      } catch {
+        // Sem backend: segue sem confirmar a sobrescrita.
+      }
+    }
+    try {
+      const avisosGuardado = await escreverMapa(destino, textoEfetivo, pastaBase);
+      setAvisosPendentes(null);
+      setSobrescritaPendente(false);
+      setAvisosGuardados(avisosGuardado);
+      setMensagem(`Mapa guardado em: ${destino}`);
+    } catch (erro) {
+      setErroGuardar(`Não foi possível guardar: ${String(erro)}`);
+    }
+  }
+
+  function cancelarGuardar() {
+    setAvisosPendentes(null);
+    setSobrescritaPendente(false);
   }
 
   return (
     <div>
       <div className="painel">
         <h2>Mapa comercial do dia</h2>
+        {!podeGuardar && (
+          <p className="problema aviso">
+            Só leitura (Visitante): inicie sessão como Operador ou Admin para guardar o mapa.
+          </p>
+        )}
         <p className="dica">
           Cada linha é um break. Às 08h00, por exemplo, o Play It! toca uma vinheta{" "}
           <span className="codigo">VH</span>, os comerciais <span className="codigo">23</span>,{" "}
@@ -163,9 +271,52 @@ export default function EditorMapa({ texto, aoMudarTexto }: Propriedades) {
           </div>
           <div>
             <button onClick={abrirFicheiro}><Icone nome="abrir" tamanho={18} />Abrir</button>{" "}
-            <button className="primario" onClick={guardarFicheiro}><Icone nome="guardar" tamanho={18} />Guardar .txt</button>
+            <button onClick={escolherEAbrirFicheiro}><Icone nome="abrir" tamanho={18} />Escolher…</button>{" "}
+            <button className="primario" disabled={!podeGuardar} title={podeGuardar ? undefined : "Só leitura: inicie sessão como Operador ou Admin para guardar."} onClick={() => guardarFicheiro(caminho, { avisos: false, sobrescrita: false })}><Icone nome="guardar" tamanho={18} />Guardar .txt</button>{" "}
+            <button disabled={!podeGuardar} title={podeGuardar ? undefined : "Só leitura: inicie sessão como Operador ou Admin para guardar."} onClick={escolherEGuardarFicheiro}><Icone nome="guardar" tamanho={18} />Guardar como…</button>
           </div>
         </div>
+        {erroGuardar && <p className="problema">{erroGuardar}</p>}
+        {avisosPendentes !== null && (
+          <div className="painel">
+            <h3>Validação antes de guardar ({avisosPendentes.length} {avisosPendentes.length === 1 ? "aviso" : "avisos"})</h3>
+            {avisosPendentes.map((aviso, i) => (
+              <p key={i} className="problema aviso">{aviso}</p>
+            ))}
+            <p className="dica">
+              Os avisos acima não impedem a escrita (o Play It! salta o item no ar e regista no log), mas
+              reveja-os: um código errado no mapa é silêncio no ar.
+            </p>
+            <button className="primario" onClick={() => guardarFicheiro(caminho, { avisos: true, sobrescrita: false })}>
+              <Icone nome="guardar" tamanho={18} />Guardar mesmo assim
+            </button>{" "}
+            <button onClick={cancelarGuardar}>Cancelar</button>
+          </div>
+        )}
+        {sobrescritaPendente && (
+          <div className="painel">
+            <h3>O ficheiro já existe</h3>
+            <p>
+              <span className="codigo">{caminho.trim()}</span> já existe. Escrever por cima apaga o
+              conteúdo atual.
+            </p>
+            <button
+              className="primario"
+              onClick={() => guardarFicheiro(caminho, { avisos: avisosPendentes !== null, sobrescrita: true })}
+            >
+              <Icone nome="guardar" tamanho={18} />Escrever por cima
+            </button>{" "}
+            <button onClick={cancelarGuardar}>Cancelar</button>
+          </div>
+        )}
+        {avisosGuardados.length > 0 && (
+          <div className="painel">
+            <h3>Guardado com {avisosGuardados.length} {avisosGuardados.length === 1 ? "aviso" : "avisos"}</h3>
+            {avisosGuardados.map((aviso, i) => (
+              <p key={i} className="problema aviso">{aviso}</p>
+            ))}
+          </div>
+        )}
         <p className="dica">
           Modo:{" "}
           <button className={modo === "tabela" ? "primario" : ""} onClick={() => setModo("tabela")}>Tabela</button>{" "}
