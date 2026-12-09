@@ -113,7 +113,7 @@ O Tauri Bundler gera os instaladores em:
 ```text
 src-tauri/target/release/bundle/
 ├── msi/
-│   └── Make It!_0.1.0_x64_en-US.msi      ← Windows
+│   └── Make It!_0.1.0_x64_pt-BR.msi      ← Windows
 ├── deb/
 │   └── make-it_0.1.0_amd64.deb           ← Linux (Debian/Ubuntu)
 └── appimage/
@@ -216,7 +216,13 @@ só através dos 4 comandos Tauri.
    | `TXT` | Textos ao vivo | Textos ao vivo | `C:\Radio\Textos` |
 
    O código curto tem 2 a 12 caracteres: só letras, números e `_`.
-   É este código que a grade usa (`PASTA=MUS_FM`).
+   Na grade, o `PASTA=` leva o NOME da pasta (ex.: `PASTA=Musicas_FM`),
+   como manda a gramática (§5.1 do FORMATO-TXT.md) — é o nome que o
+   Play It! resolve no ar. O código curto (`MUS_FM`) é só a chave do
+   editor: o Make It! converte o código no nome ao guardar a grade e
+   o nome no código ao abri-la. Grades antigas com `PASTA=<código>`
+   não tocam o bloco no ar — volte a guardá-las no editor, que as
+   reescreve com o nome.
 3. Confirme que cada pasta registada existe mesmo no disco e tem
    ficheiros dentro. Uma pasta registada com o caminho errado é o
    erro mais comum do primeiro uso — a app não consegue adivinhar

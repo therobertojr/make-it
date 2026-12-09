@@ -60,6 +60,32 @@ const AVISO_TIPO_NAO_EXECUTADO: Partial<Record<TipoPasta, string>> = {
     "Atenção: locuções comportam-se como música no motor por agora (sorteio); não há tratamento próprio de locução.",
 };
 
+/**
+ * Códigos reservados que podem ser código de pasta quando correspondem
+ * à categoria (P0-8, opção A). A definição canónica da regra vive em
+ * `radio-core/src/codigos.rs`
+ * (`codigo_reservado_permitido_para_categoria`); esta tabela
+ * espelha-a, tal como o `validarCodigo` do Gestor do Play It! — não
+ * há pacote TypeScript partilhado entre as duas apps, por isso a
+ * regra vive duplicada nas duas. Antes desta mudança o Make It!
+ * aceitava `HC`/`VH`/`VHC`/`TEMP` em qualquer categoria (só verificava
+ * duplicados) e o Gestor recusava-os sempre: os dois módulos
+ * discordavam sobre o mesmo dado. Agora os dois aceitam `HC` só na
+ * Hora Certa e `VH`/`VHC` só nas Vinhetas; `TEMP` continua proibido
+ * em todo o lado (temperatura descontinuada).
+ */
+const RESERVADOS = ["VH", "VHC", "HC", "TEMP"];
+const RESERVADOS_PERMITIDOS_POR_CATEGORIA: Record<string, string[]> = {
+  hora_certa: ["HC"],
+  vinheta: ["VH", "VHC"],
+};
+
+/** `true` se o código reservado pode ser o código de uma pasta deste
+ * tipo (P0-8). */
+function codigoReservadoPermitido(codigo: string, tipo: TipoPasta): boolean {
+  return (RESERVADOS_PERMITIDOS_POR_CATEGORIA[tipo] ?? []).includes(codigo);
+}
+
 /** Exemplos iniciais — as pastas que o guia §7 usa no disco. */
 export const PASTAS_EXEMPLO: PastaRegistada[] = [
   { codigo: "MUS_FM", nome: "Músicas FM", caminho: "C:\\Radio\\Musicas_FM", tipo: "musica" },
@@ -102,6 +128,12 @@ export default function CadastroPastas({ pastas, aoMudarPastas }: Propriedades) 
     const codigoLimpo = codigo.trim().toUpperCase();
     if (!/^[A-Z0-9_]{2,12}$/.test(codigoLimpo)) {
       setErro("O código curto tem de ter 2 a 12 caracteres: só letras, números e _ (ex.: MUS_FM, VIN, COM).");
+      return;
+    }
+    if (RESERVADOS.includes(codigoLimpo) && !codigoReservadoPermitido(codigoLimpo, tipo)) {
+      setErro(
+        `O código ${codigoLimpo} é reservado — só pode ser usado numa pasta da categoria correspondente (HC na Hora Certa; VH/VHC nas Vinhetas). TEMP não pode ser usado em nenhuma categoria.`,
+      );
       return;
     }
     if (pastas.some((p) => p.codigo === codigoLimpo)) {
