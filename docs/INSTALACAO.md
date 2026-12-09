@@ -27,7 +27,6 @@
 | **Rust (via rustup)** | Compilar o `radio-core` e a camada Tauri | stable mais recente |
 | **Node.js 20+** | Frontend React/TypeScript/Vite | 20 LTS |
 | **npm** | Instalar dependências do frontend | vem com o Node.js |
-| **FFmpeg** | Decodificação de áudio de reserva (Opus do WhatsApp, WMA) — ver guia §11.2 | qualquer recente |
 | **Dependências de sistema do Tauri (só Linux)** | WebKitGTK, etc. — a janela do Tauri usa o WebView nativo | ver §3.2 |
 | **Visual Studio Build Tools (só Windows)** | Compilador C++ que o Rust precisa no Windows | ver §2.2 |
 
@@ -103,51 +102,45 @@ npm --version
 Deve mostrar `v20.x.x` e `10.x.x` (ou superior). Se mostrar uma
 versão 18 ou inferior, desinstale o Node.js antigo primeiro.
 
-### 2.5 FFmpeg
+### 2.5 FFmpeg — não é preciso
 
-O FFmpeg é o fallback de decodificação para Opus (áudio do WhatsApp)
-e WMA (guia §11.2). No Make It! ele não é usado diretamente em v1,
-mas faz parte do conjunto do projeto e deve estar instalado no PC
-do ar — instale-o já aqui para não ter de voltar a isto.
-
-1. Descarregue uma build estática em <https://www.gyan.dev/ffmpeg/builds/>
-   (ficheiro `ffmpeg-release-essentials.zip`).
-2. Extraia para `C:\ffmpeg` (deve ficar `C:\ffmpeg\bin\ffmpeg.exe`).
-3. Adicione `C:\ffmpeg\bin` ao `PATH`:
-   - Prima `Win + R`, escreva `sysdm.cpl`, Enter → separador
-     "Avançadas" → "Variáveis de Ambiente" → em "Variáveis do
-     sistema", edite `Path` → "Novo" → `C:\ffmpeg\bin` → OK.
-4. **Feche e reabra o PowerShell** e verifique:
-
-```powershell
-ffmpeg -version
-```
+O Make It! **não usa nem embarca o ffmpeg** (NF-M2): é um editor de
+texto/grade, não decodifica áudio. Não instale nada. Quem precisa do
+ffmpeg é o Play It! (Opus/WMA, áudio do WhatsApp) e o Record It!
+(conversão WAV → MP3/AAC/Opus) — e nessas apps ele já vem embutido
+no pacote como sidecar, sem passo manual.
 
 ### 2.6 WebView2 (Windows)
 
 O Tauri 2 usa o **WebView2** (Edge) para desenhar a janela. O
 Windows 11 já o traz; no Windows 10 ele vem com o Windows Update ou
-com o Edge. Se a janela do Make It! abrir em branco, instale o
-runtime WebView2 em
-<https://developer.microsoft.com/microsoft-edge/webview2/>.
+com o Edge. O instalador `.msi` do Make It! traz o bootstrapper do
+WebView2 embutido (`webviewInstallMode: embedBootstrapper`): se o
+runtime não estiver instalado, o instalador descarrega-o da Microsoft
+nessa altura — é preciso internet nesse momento. Num PC sem internet
+e sem WebView2, instale antes o runtime "Evergreen" a partir de outro
+PC, em <https://developer.microsoft.com/microsoft-edge/webview2/>.
+Se a janela do Make It! abrir em branco, é o WebView2 que falta.
 
 ---
 
 ## 3. Pré-requisitos — Linux (Ubuntu/Debian)
 
-### 3.1 Git, ferramentas de build e FFmpeg
+### 3.1 Git e ferramentas de build
 
 ```bash
 sudo apt-get update
-sudo apt-get install -y git build-essential curl wget file libssl-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev ffmpeg
+sudo apt-get install -y git build-essential curl wget file libssl-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev
 ```
 
 Verifique:
 
 ```bash
 git --version
-ffmpeg -version
 ```
+
+> Sem `ffmpeg` na lista: o Make It! não usa nem embarca o ffmpeg
+> (ver §2.5).
 
 ### 3.2 Dependências de sistema do Tauri
 
@@ -239,10 +232,10 @@ A estrutura final fica assim:
     └── record-it/
 ```
 
-> **Se os repositórios ainda não existirem no GitHub** (estão a ser
-> construídos em paralelo), trabalhe com as pastas locais que os
-> agentes criaram — o importante é a estrutura lado a lado. Quando
-> os repos forem criados, o `git clone` acima passa a funcionar.
+> Os 4 repositórios existem e são públicos no GitHub desde
+> 08/12/2026 (`github.com/therobertojr/radio-core`, `play-it`,
+> `make-it`, `record-it`) — o `git clone` acima funciona. Se falhar,
+> confirme o URL e a rede.
 
 Depois de clonar, instale as dependências do frontend do Make It!:
 
@@ -320,14 +313,10 @@ Se os 4 passos passarem, a instalação está certa. A app abre com a
 grade de exemplo de segunda-feira e o mapa de exemplo das 06:00.
 O passo seguinte é o primeiro uso — ver `docs/EXECUCAO.md` §5.
 
-> **Nota:** neste scaffold, o passo 3 (`cargo test`) exige que o
-> `radio-core` já exista e exporte os nomes do contrato (README.md
-> §7). Enquanto o core estiver a ser construído em paralelo, o
-> `cargo test` falha com "unresolved import" — isso é esperado e
-> está documentado no README.md §10, item 1. Os passos 1, 2 e 4
-> (frontend) não dependem do core para compilar o TypeScript; o
-> `npm run dev` abre a app, mas a validação com o core só funciona
-> depois de o core existir.
+> **Nota:** o passo 3 (`cargo test`) compila o `radio-core` local
+> (dependência por caminho — os 4 repositórios têm de estar lado a
+> lado, ver §4). O Make It! não usa ffmpeg (ver §2.5) — o `cargo test`
+> passa sem ele.
 
 ---
 

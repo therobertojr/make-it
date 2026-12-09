@@ -314,9 +314,7 @@ ler. O Play It! lê os mapas da pasta `Mapas/` e as grades da pasta
    está no ar por um erro de digitação).
 3. Para a grade: copie o texto da pré-visualização (botão **Copiar
    .txt**) e guarde-o como `Grades/Semanal/<dia>.txt` — ou guarde-o
-   diretamente com um editor de texto. (Guardar a grade pelo botão
-   "Guardar .txt" da aba do mapa só vale para mapas — a escrita da
-   grade a partir da aba Grade é um TODO, ver README.md §10.)
+   diretamente com um editor de texto.
 
 ### 6.2 À mão (sem o Make It!)
 
@@ -352,10 +350,11 @@ A validação com o core só funciona dentro da app Tauri com o
 
 1. Está a correr no navegador (`npm run dev:web`)? É esperado —
    corra `npm run dev`.
-2. O `radio-core` ainda não existe / não exporta os nomes do
-   contrato? É o TODO nº 1 do README.md §10. A validação rápida
-   (pré-visualização, em TypeScript) continua a funcionar e mostra
-   os erros de formato.
+2. O `radio-core` não está resolvido / não exporta os nomes do
+   contrato? Verifique a dependência no `Cargo.toml` (git ou path)
+   e os nomes em `src-tauri/src/lib.rs` (`_verificar_contrato`). A
+   validação rápida (pré-visualização, em TypeScript) continua a
+   funcionar e mostra os erros de formato.
 3. A dependência está a `path` mas a pasta `../radio-core` não
    existe? Ver `docs/INSTALACAO.md` §5.
 
@@ -398,8 +397,7 @@ Linux). Corra `npm run dev` no terminal e leia o erro que aparece.
 
 ### 7.6 Perdi a grade / o mapa que estava a montar
 
-Neste scaffold, a grade e o mapa vivem em memória enquanto a app
-está aberta (TODO nº 6 do README.md). Se fechar a app sem guardar o
-`.txt`, o trabalho perde-se. **Guarde o `.txt` com frequência** (botão
-"Guardar .txt" no mapa; "Copiar .txt" na grade) até a persistência
-automática existir.
+A grade e o mapa guardam-se com os botões "Guardar grade" /
+"Guardar mapa" (ver `docs/EXECUCAO.md` §5). Se fechar a app sem
+guardar, as edições por guardar perdem-se. **Guarde o `.txt` com
+frequência** até haver gravação automática.

@@ -212,24 +212,25 @@ nunca finge ser o parser.
 
 ## 6. Estado e persistência
 
-**Hoje (scaffold):**
+**Hoje:**
 
 - O estado da app vive em memória no `App.tsx` (blocos, texto do
-  mapa) e no `localStorage` do WebView (pastas registadas —
-  `CadastroPastas.tsx`).
-- O `EditorMapa` já lê e escreve ficheiros `.txt` reais quando o
-  operador indica o caminho.
+  mapa) e as pastas registadas vivem no `pastas.json` da pasta base,
+  via os comandos Tauri `listar_pastas` / `guardar_pastas`
+  (`CadastroPastas.tsx`) — o mesmo ficheiro que o Play It! lê.
+- O `EditorGrade` e o `EditorMapa` escrevem ficheiros `.txt` reais:
+  a grade em `Grades/Grade-Semanal/<dia>.txt` e o mapa em
+  `Mapas/<data>-<dia>.txt` (via `escrever_mapa`).
 
 **Destino (guia §7):**
 
-- Grade semanal → `Grades/Semanal/<dia>.txt` (via `escrever_mapa`).
-- Mapa do dia → `Mapas/<data>-<dia>.txt` (via `escrever_mapa`).
-- Pastas registadas → SQLite (`folders`) + `pastas.json` legível,
-  partilhado com o Play It!.
+- Grade semanal → `Grades/Grade-Semanal/<dia>.txt` (via `escrever_mapa`) — feito.
+- Mapa do dia → `Mapas/<data>-<dia>.txt` (via `escrever_mapa`) — feito.
+- Pastas registadas → `pastas.json` legível, partilhado com o Play It! — feito.
 - Nada disto é formato binário proprietário: tudo é legível por
   humanos e editável no Bloco de Notas.
 
-Ver README.md §10, itens 5 e 6 (TODOs com o ficheiro exato).
+Ver README.md §10, itens 5 e 6 (já implementados).
 
 ## 7. Decisões de design
 
@@ -239,9 +240,9 @@ Ver README.md §10, itens 5 e 6 (TODOs com o ficheiro exato).
 | `radio-core` como dependência `git` | Um só parser para os 3 módulos; o core evolui sem se tocar nos apps | Copiar o parser para cada app (diverge em semanas) |
 | 4 comandos Tauri, e só 4 | IPC fino (guia §3.2): a UI pede, o core decide | Comandos "inteligentes" no Tauri (lógica de rádio fora do core) |
 | CSS puro em `styles.css` | Zero dependências de CSS; tema claro por omissão com variáveis (ver `src/lib/tema.ts`); build rápido | Tailwind (mais uma ferramenta para instalar e aprender; pode entrar depois sem mudar a arquitetura) |
-| Estado local funcional nos editores | O scaffold tem de funcionar sem backend: o operador monta a grade no primeiro arranque | Exigir SQLite desde o dia 1 (bloqueia o teste da UI enquanto o core não existe) |
-| `localStorage` para as pastas (temporário) | Funciona já; a troca por SQLite é localizada num só componente | Guardar as pastas num ficheiro sem formato definido |
-| Sem testes de frontend neste scaffold | Nenhum runner configurado; os testes do parser (o que é lei) vivem no core | Inventar uma suite de testes apressada que ninguém mantém |
+| Estado local funcional nos editores | Os editores têm de funcionar sem backend: o operador monta a grade no primeiro arranque | Exigir SQLite desde o dia 1 (bloqueia o teste da UI enquanto o core não existe) |
+| `pastas.json` para as pastas (via comandos Tauri) | Formato legível, partilhado com o Play It!; a troca por SQLite é localizada num só componente | Guardar as pastas num ficheiro sem formato definido |
+| Sem testes de frontend nesta versão | Nenhum runner configurado; os testes do parser (o que é lei) vivem no core | Inventar uma suite de testes apressada que ninguém mantém |
 
 ## 8. O que o Make It! NÃO faz
 
@@ -264,11 +265,11 @@ Ver README.md §10, itens 5 e 6 (TODOs com o ficheiro exato).
 
 ## 9. Como evoluir sem partir o contrato
 
-1. **Mudança de gramática:** atualiza `docs/FORMATO-TXT.md` (e o
-   `docs/formato-mapa-txt.md` da raiz, e o guia §5.1) **no mesmo
-   commit** que o código — e roda os testes do parser (casos de
-   `docs/FORMATO-TXT.md` §5). O exemplo 06:00–08:00 do mapa de exemplo
-   (§2.3 de `docs/FORMATO-TXT.md`) tem de continuar a passar.
+1. **Mudança de gramática:** atualiza a cópia canônica
+   (`radio-core/docs/FORMATO-TXT.md`, ver `docs/FORMATO-TXT.md`)
+   **no mesmo commit** que o código — e roda os testes do parser
+   (casos da cópia canônica, §5). O exemplo 06:00–08:00 do mapa de exemplo
+   (§2.3 da cópia canônica) tem de continuar a passar.
 2. **Novo comando Tauri:** só se a UI precisar mesmo dele; o comando
    delega no core, não implementa lógica. Atualizar `src/lib/api.ts`
    e `src-tauri/src/lib.rs` no mesmo commit.
