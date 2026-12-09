@@ -11,7 +11,8 @@
                 "title": "Make It! — Grade musical e mapa comercial",
                 "width": 1280
             }
-        ]
+        ],
+        "withGlobalTauri": true
     },
     "build": {
         "beforeBuildCommand": "npm run build",
@@ -29,13 +30,27 @@
             "icons/icon.png",
             "icons/icon.ico"
         ],
+        "linux": {
+            "deb": {
+                "postInstallScript": "deb/postinst.sh",
+                "postRemoveScript": "deb/postrm.sh"
+            }
+        },
         "longDescription": "O Make It! é o editor opcional de grade musical e mapa comercial do sistema de automação de rádio. Edita os mesmos ficheiros .txt que o Play It! lê — o operador pode montar tudo no Bloco de Notas sem esta app instalada. 100% offline, sem conta e sem nuvem.",
+        "resources": {
+            "../THIRD-PARTY-LICENSES.md": "THIRD-PARTY-LICENSES.md"
+        },
         "shortDescription": "Editor de grade musical e mapa comercial de rádio",
         "targets": [
             "msi",
-            "deb",
-            "appimage"
-        ]
+            "deb"
+        ],
+        "windows": {
+            "webviewInstallMode": {
+                "silent": true,
+                "type": "embedBootstrapper"
+            }
+        }
     },
     "identifier": "com.therobertojr.makeit",
     "productName": "Make It!",
