@@ -258,6 +258,9 @@ cargo test --manifest-path src-tauri/Cargo.toml
 npm run build:tauri
 ```
 
+O script npm `tauri` (`"tauri": "tauri"` no `package.json`) é o
+atalho que o CI usa para gerar o instalador (`npm run tauri build`).
+
 O primeiro uso passo a passo (cadastrar pasta → montar grade seg–dom
 → montar mapa comercial → validar → publicar o `.txt` na pasta
 `Mapas/` do Play It!) está em `docs/EXECUCAO.md` §5.
