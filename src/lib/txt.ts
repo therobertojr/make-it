@@ -131,6 +131,14 @@ export interface BlocoGrade {
   dia: DiaSemana;
   inicio: string; // "HH:MM"
   fim: string; // "HH:MM"
+  /** Código curto da pasta, ex.: MUS_FM — é a chave do editor.
+   * No ficheiro `.txt`, o `PASTA=` leva o NOME da pasta (ex.:
+   * `PASTA=Musicas_FM`), como manda a gramática (§5.1 do
+   * FORMATO-TXT.md): o motor resolve o nome dentro da pasta base.
+   * `gerarGradeTxt` converte o código no nome ao escrever e
+   * `parseGradeTxt` converte o nome no código ao ler (com a lista
+   * de pastas registadas). Sem a lista, escreve-se o código como
+   * antes — e a Validação assinala-o como pasta não registada. */
   pasta: string; // código curto da pasta, ex.: MUS_FM
   regra: RegraBloco;
   /** Modo de relógio operacional (A2): normal por padrão. Um bloco
@@ -189,6 +197,96 @@ export interface PastaRegistada {
 }
 
 const REGEX_HORARIO = /^([01]?\d|2[0-3]):[0-5]\d$/;
+
+// ─── Código curto ⇄ nome da pasta (PASTA=) ──────────────────────────
+//
+// A gramática (§5.1 do FORMATO-TXT.md) manda `PASTA=<nome>`: o motor
+// resolve o NOME da pasta dentro da pasta base (`base.join(nome)`).
+// O editor trabalha com o código curto (`MUS_FM`) — estas funções
+// convertem nos dois sentidos, com a lista de pastas registadas.
+// Sem a lista (ou sem a pasta base), `gerarGradeTxt` escreve o
+// código como antes; a Validação assinala-o como pasta não
+// registada — nada se perde em silêncio.
+
+/** Normaliza separadores (`\` → `/`) e retira barras no fim. */
+function normalizarCaminho(caminho: string): string {
+  return caminho.replace(/\\/g, "/").replace(/\/+$/, "");
+}
+
+/**
+ * Nome da pasta relativo à pasta base (o que vai para o `PASTA=`):
+ * o `caminho` registado sem o prefixo da pasta base (ex.:
+ * `C:/Radio/Musicas_FM` com base `C:/Radio` → `Musicas_FM`;
+ * `Vinhetas/Verao` relativo fica como está). Sem a pasta base, usa
+ * só o último segmento — os chamadores passam sempre a pasta base,
+ * por isso isto é só um fallback.
+ */
+export function nomeRelativoPasta(caminho: string, pastaBase?: string): string {
+  const normalizado = normalizarCaminho(caminho);
+  const base = (pastaBase ?? "").trim();
+  if (base !== "") {
+    const baseNormalizada = normalizarCaminho(base);
+    if (normalizado.toLowerCase().startsWith(`${baseNormalizada.toLowerCase()}/`)) {
+      return normalizado.slice(baseNormalizada.length + 1);
+    }
+  }
+  const partes = normalizado.split("/");
+  return partes[partes.length - 1] ?? normalizado;
+}
+
+/** Procura uma pasta registada pelo código curto (exacto e, se
+ * falhar, sem distinguir maiúsculas/minúsculas). */
+function pastaPorCodigo(
+  codigo: string,
+  pastas: readonly PastaRegistada[],
+): PastaRegistada | undefined {
+  return (
+    pastas.find((p) => p.codigo === codigo) ??
+    pastas.find((p) => p.codigo.toUpperCase() === codigo.toUpperCase())
+  );
+}
+
+/**
+ * Nome da pasta para o `PASTA=` da grade, a partir do código curto
+ * do editor. Sem a lista de pastas (ou sem a pasta), devolve o
+ * código como está — o comportamento antigo.
+ */
+export function nomePastaParaGrade(
+  codigo: string,
+  pastas?: readonly PastaRegistada[],
+  pastaBase?: string,
+): string {
+  if (!pastas) return codigo;
+  const pasta = pastaPorCodigo(codigo, pastas);
+  if (!pasta) return codigo;
+  return nomeRelativoPasta(pasta.caminho, pastaBase);
+}
+
+/**
+ * Código curto do editor a partir do nome que vem no `PASTA=` da
+ * grade (`Musicas_FM` → `MUS_FM`). Devolve `null` quando o nome não
+ * corresponde a nenhuma pasta registada — nesse caso o `parseGradeTxt`
+ * guarda o nome como está e a Validação assinala-o como pasta não
+ * registada.
+ */
+export function codigoPastaDeNome(
+  nome: string,
+  pastas?: readonly PastaRegistada[],
+  pastaBase?: string,
+): string | null {
+  if (!pastas) return null;
+  const alvo = nome.trim();
+  for (const pasta of pastas) {
+    if (nomeRelativoPasta(pasta.caminho, pastaBase) === alvo) return pasta.codigo;
+  }
+  const alvoMinusculo = alvo.toLowerCase();
+  for (const pasta of pastas) {
+    if (nomeRelativoPasta(pasta.caminho, pastaBase).toLowerCase() === alvoMinusculo) {
+      return pasta.codigo;
+    }
+  }
+  return null;
+}
 
 /** Normaliza "6:00" para "06:00". Devolve null se o horário for inválido. */
 export function normalizarHorario(valor: string): string | null {
@@ -338,6 +436,139 @@ export function gerarMapaTxt(linhas: LinhaMapa[]): string {
 }
 
 /**
+ * Diz se um comentário é um marcador de fusão OPEC
+ * (`# fundido: HH:MM CODIGO`) — a linha que a fusão escreve
+ * imediatamente antes da linha de itens que recebeu o comercial.
+ * É o mesmo formato que o backend lê em `marcador_fundido`
+ * (make-it/src-tauri/src/lib.rs): `# fundido:`, horário válido e
+ * um código não vazio.
+ */
+export function ehMarcadorFundido(texto: string): boolean {
+  const resto = texto.trim().replace(/^#\s*fundido:\s*/, "");
+  if (resto === texto.trim()) return false;
+  const partes = resto.split(/\s+/);
+  if (partes.length < 2) return false;
+  return normalizarHorario(partes[0]) !== null && partes[1].trim() !== "";
+}
+
+/**
+ * Remove um break do mapa e os marcadores `# fundido:` órfãos que
+ * o precedem (O2-R3-1b, 3.ª ronda).
+ *
+ * A tabela do EditorMapa não mostra as linhas de comentário, por
+ * isso apagar um break deixava o marcador da fusão a apontar para
+ * nada — e na fusão seguinte a busca global (agora corrigida para
+ * partir do marcador) já não o alcançava, mas o marcador órfão
+ * ficava no ficheiro e confundia a leitura. Os marcadores saem
+ * junto com a linha: são as linhas de comentário `# fundido:`
+ * IMEDIATAMENTE antes do break (vários códigos no mesmo break
+ * deixam vários marcadores seguidos antes da mesma linha). Um
+ * comentário que não seja marcador, uma linha vazia ou outro break
+ * param a remoção — nunca se apaga mais do que o break e os seus
+ * marcadores.
+ */
+export function removerBreakComMarcadoresFundidos(linhas: LinhaMapa[], indiceBreak: number): LinhaMapa[] {
+  const inicio = inicioMarcadoresFundidos(linhas, indiceBreak);
+  return linhas.filter((_, i) => i < inicio || i > indiceBreak);
+}
+
+/**
+ * Índice do primeiro marcador `# fundido:` do bloco de marcadores
+ * IMEDIATAMENTE antes do break (O2-R4-1, 4.ª ronda). Vários códigos
+ * no mesmo break deixam vários marcadores seguidos antes da mesma
+ * linha; um comentário que não seja marcador, uma linha vazia ou
+ * outro break param a contagem. É a mesma regra do
+ * `removerBreakComMarcadoresFundidos` — a invariante do O2-R3-1 é
+ * que o marcador fica sempre imediatamente antes da sua linha.
+ */
+export function inicioMarcadoresFundidos(linhas: LinhaMapa[], indiceBreak: number): number {
+  let inicio = indiceBreak;
+  while (inicio > 0) {
+    const anterior = linhas[inicio - 1];
+    if (anterior?.tipo === "comentario" && ehMarcadorFundido(anterior.texto)) {
+      inicio -= 1;
+    } else {
+      break;
+    }
+  }
+  return inicio;
+}
+
+/**
+ * Move um break e os marcadores `# fundido:` que o precedem como
+ * UM bloco (O2-R4-1, 4.ª ronda). Antes, o `aoSoltar` do EditorMapa
+ * movia só a linha do break e os marcadores ficavam para trás: o
+ * marcador passava a preceder outra linha e, ao desprogramar o
+ * código, a fusão descartava-o sem remover o item — o spot
+ * desprogramado continuava no mapa e ia ao ar.
+ *
+ * A semântica de destino é a do arrastar antigo: para baixo, o
+ * bloco fica DEPOIS do break de destino; para cima, fica ANTES
+ * dele (e dos marcadores dele). Índices fora do intervalo, ou que
+ * não apontem para breaks, devolvem as linhas sem mexer.
+ */
+export function moverBreakComMarcadoresFundidos(
+  linhas: LinhaMapa[],
+  indiceOrigem: number,
+  indiceDestino: number,
+): LinhaMapa[] {
+  if (indiceOrigem === indiceDestino) return [...linhas];
+  const origem = linhas[indiceOrigem];
+  const destino = linhas[indiceDestino];
+  if (origem?.tipo !== "break" || destino?.tipo !== "break") return [...linhas];
+  const inicioOrigem = inicioMarcadoresFundidos(linhas, indiceOrigem);
+  const bloco = linhas.slice(inicioOrigem, indiceOrigem + 1);
+  const resto = linhas.filter((_, i) => i < inicioOrigem || i > indiceOrigem);
+  const indiceDestinoResto = resto.indexOf(destino);
+  if (indiceDestinoResto === -1) return [...linhas];
+  // Para baixo: depois do break de destino (os marcadores dele
+  // ficam antes dele, por isso não se mexem). Para cima: antes do
+  // break de destino E dos marcadores dele.
+  const inserirEm =
+    indiceOrigem < indiceDestino
+      ? indiceDestinoResto + 1
+      : inicioMarcadoresFundidos(resto, indiceDestinoResto);
+  return [...resto.slice(0, inserirEm), ...bloco, ...resto.slice(inserirEm)];
+}
+
+/**
+ * Reescreve a hora de UM marcador `# fundido: HH:MM CODIGO`,
+ * preservando o código e o resto do texto. Devolve o texto sem
+ * mexer quando a hora nova é inválida.
+ */
+export function reescreverHorarioMarcadorFundido(texto: string, novoHorario: string): string {
+  const normalizado = normalizarHorario(novoHorario);
+  if (normalizado === null) return texto;
+  return texto.replace(/^(\s*#\s*fundido:\s*)\S+(\s+.*)$/, `$1${normalizado}$2`);
+}
+
+/**
+ * Muda a hora de um break e reescreve a mesma hora nos marcadores
+ * `# fundido:` que o precedem (O2-R4-1, 4.ª ronda). Antes, o
+ * `editarHorario` do EditorMapa mudava só a hora do break e o
+ * marcador ficava com a hora antiga: a fusão descartava-o e
+ * inseria uma linha nova à hora antiga — o spot ia ao ar duas
+ * vezes (ou o fantasma ficava à hora nova, se desprogramado).
+ * Reescrever os marcadores imediatamente anteriores também cura
+ * um descolamento pré-existente, se o marcador ainda estiver
+ * colado à linha.
+ */
+export function editarHorarioBreakComMarcadoresFundidos(
+  linhas: LinhaMapa[],
+  indiceBreak: number,
+  novoHorario: string,
+): LinhaMapa[] {
+  const inicio = inicioMarcadoresFundidos(linhas, indiceBreak);
+  return linhas.map((linha, i) => {
+    if (i === indiceBreak && linha.tipo === "break") return { ...linha, horario: novoHorario };
+    if (i >= inicio && i < indiceBreak && linha.tipo === "comentario" && ehMarcadorFundido(linha.texto)) {
+      return { ...linha, texto: reescreverHorarioMarcadorFundido(linha.texto, novoHorario) };
+    }
+    return linha;
+  });
+}
+
+/**
  * Validação rápida do mapa (pré-visualização no editor).
  * NÃO verifica ficheiros em falta no disco — isso precisa do acesso
  * ao sistema de ficheiros e é feito pelo comando Tauri `validar_mapa`
@@ -356,12 +587,26 @@ export function validarMapaTxt(texto: string, codigosConhecidos: readonly string
  * `codigosConhecidos` são os códigos personalizados registados
  * (AU-C4) — ver `parseMapaTxt`.
  *
+ * Com a lista de `pastas` (e a `pastaBase`), o nome que vem no
+ * `PASTA=` converte-se no código curto do editor (ver
+ * `codigoPastaDeNome`); sem ela, o nome fica como está e a
+ * Validação assinala-o como pasta não registada.
+ *
  * A1: as linhas de itens fixos (`06:05 MUS:1234`, docs/FORMATO-TXT.md
  * §3.2) são devolvidas em `itensFixos` — nunca largadas em silêncio.
- * Linhas que não são BLOCO nem item válido dão erro em `problemas`. */
+ * Linhas que não são BLOCO nem item válido dão erro em `problemas`.
+ *
+ * O `dia` é o dia a atribuir aos blocos e itens lidos (por omissão
+ * `"seg"`): o `.txt` da grade não traz o dia — ele vem do NOME do
+ * ficheiro (ver `diaDoFicheiro`). Quem chama passa o dia do
+ * ficheiro, para abrir `ter.txt` não carregar a terça como segunda
+ * (C6, bateria v0.2.0-beta.1). */
 export function parseGradeTxt(
   texto: string,
   codigosConhecidos: readonly string[] = [],
+  pastas?: readonly PastaRegistada[],
+  pastaBase?: string,
+  dia: DiaSemana = "seg",
 ): { blocos: BlocoGrade[]; itensFixos: ItemFixoGrade[]; problemas: Problema[] } {
   const blocos: BlocoGrade[] = [];
   const itensFixos: ItemFixoGrade[] = [];
@@ -373,7 +618,7 @@ export function parseGradeTxt(
     const linha = bruta.trim();
     if (linha === "" || linha.startsWith("#")) return;
     const matchBloco = linha.match(
-      /^BLOCO\s+(\d{1,2}:\d{2})-(\d{1,2}:\d{2})\s*\|\s*PASTA=([A-Za-z0-9_]+)(.*)$/,
+      /^BLOCO\s+(\d{1,2}:\d{2})-(\d{1,2}:\d{2})\s*\|\s*PASTA=([A-Za-z0-9_./\\-]+)(.*)$/,
     );
     if (matchBloco) {
       const inicio = normalizarHorario(matchBloco[1]);
@@ -422,10 +667,13 @@ export function parseGradeTxt(
       }
       blocos.push({
         id: `bloco-${numero}`,
-        dia: "seg", // o dia vem do nome do ficheiro (seg.txt); ver gerarGradeTxt.
+        dia,
         inicio,
         fim,
-        pasta: matchBloco[3],
+        // O `.txt` traz o NOME da pasta; o editor guarda o código
+        // curto (ver `codigoPastaDeNome`). Sem a lista de pastas,
+        // o nome fica como está.
+        pasta: codigoPastaDeNome(matchBloco[3], pastas, pastaBase) ?? matchBloco[3],
         regra,
         modo,
         metas,
@@ -471,7 +719,7 @@ export function parseGradeTxt(
           problemas.push({ nivel: "erro", linha: numero, mensagem: `Código desconhecido: "${item}".` });
         }
       });
-      itensFixos.push({ id: `item-fixo-${numero}`, dia: "seg", horario, itens });
+      itensFixos.push({ id: `item-fixo-${numero}`, dia, horario, itens });
       return;
     }
     problemas.push({
@@ -488,8 +736,18 @@ export function parseGradeTxt(
  * Gera o texto da grade de UM dia a partir dos blocos e dos itens fixos
  * do editor. Blocos e itens fixos saem por ordem cronológica (em caso
  * de empate, o bloco primeiro) — a volta abrir → guardar preserva os
- * itens fixos (A1). */
-export function gerarGradeTxt(dia: DiaSemana, blocos: BlocoGrade[], itensFixos: ItemFixoGrade[] = []): string {
+ * itens fixos (A1).
+ *
+ * Com a lista de `pastas` (e a `pastaBase`), o `PASTA=` escreve o
+ * NOME da pasta (gramática §5.1 — é o que o motor resolve no ar);
+ * sem ela, escreve o código curto do editor, como antes. */
+export function gerarGradeTxt(
+  dia: DiaSemana,
+  blocos: BlocoGrade[],
+  itensFixos: ItemFixoGrade[] = [],
+  pastas?: readonly PastaRegistada[],
+  pastaBase?: string,
+): string {
   const cabecalho = [
     `# Grade musical — ${NOME_DIA[dia].toLowerCase()}`,
     `# BLOCO HH:MM-HH:MM | PASTA=<nome> | REGRA=<regra> | META=<estilo>:<n> | MODO=<modo>`,
@@ -510,7 +768,7 @@ export function gerarGradeTxt(dia: DiaSemana, blocos: BlocoGrade[], itensFixos: 
       linhas.push({
         tempo: bloco.inicio,
         blocoPrimeiro: true,
-        texto: `BLOCO ${bloco.inicio}-${bloco.fim} | PASTA=${bloco.pasta} | REGRA=${bloco.regra}${meta}${modo}`,
+        texto: `BLOCO ${bloco.inicio}-${bloco.fim} | PASTA=${nomePastaParaGrade(bloco.pasta, pastas, pastaBase)} | REGRA=${bloco.regra}${meta}${modo}`,
       });
     });
   itensFixos
@@ -557,6 +815,51 @@ export function minutosParaHorario(minutos: number): string {
 /** Dia da semana (seg..dom) de uma data. */
 export function diaDaSemana(data: Date): DiaSemana {
   return DIAS_SEMANA[(data.getDay() + 6) % 7];
+}
+
+/**
+ * Dia da semana a partir do NOME de um ficheiro de grade/mapa
+ * (C6, bateria v0.2.0-beta.1): `ter.txt` → `ter`,
+ * `2026-12-08-ter.txt` → `ter`, `Mapas/2026-12-09-qua.txt` →
+ * `qua`. O2-N4 (2.ª ronda): um nome só de data
+ * (`AAAA-MM-DD.txt`) também diz o dia — o dia da semana
+ * calcula-se a partir da DATA no nome, em UTC (o dia é o da
+ * data, não o do relógio local). Nomes sem dia nem data
+ * (`08.txt`, `mapa.txt`, ou um nome à escolha do operador)
+ * devolvem `null` — aí o dia continua a ser o seleccionado na
+ * UI, porque o ficheiro não diz qual é.
+ */
+export function diaDoFicheiro(caminho: string): DiaSemana | null {
+  const nome = caminho
+    .replace(/\\/g, "/")
+    .split("/")
+    .filter(Boolean)
+    .pop() ?? "";
+  const semExtensao = nome.replace(/\.txt$/i, "");
+  // `<dia>` ou `AAAA-MM-DD-<dia>`.
+  const partes = semExtensao.split("-");
+  const candidato = partes[partes.length - 1]?.toLowerCase() ?? "";
+  if ((DIAS_SEMANA as readonly string[]).includes(candidato)) {
+    return candidato as DiaSemana;
+  }
+  // O2-N4: só a data (`AAAA-MM-DD`) — o dia da semana é o dessa
+  // data, calculado em UTC para o fuso local não o trocar. Data
+  // inválida (ex.: `2026-13-40`) → `null`.
+  const data = /^(\d{4})-(\d{2})-(\d{2})$/.exec(semExtensao);
+  if (data) {
+    const ano = Number(data[1]);
+    const mes = Number(data[2]);
+    const diaMes = Number(data[3]);
+    const dt = new Date(Date.UTC(ano, mes - 1, diaMes));
+    if (
+      dt.getUTCFullYear() === ano &&
+      dt.getUTCMonth() === mes - 1 &&
+      dt.getUTCDate() === diaMes
+    ) {
+      return DIAS_SEMANA[(dt.getUTCDay() + 6) % 7];
+    }
+  }
+  return null;
 }
 
 /** Junta a pasta base a um caminho relativo (sem duplicar a barra). */

@@ -1,10 +1,11 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   DIAS_SEMANA,
   MODOS_BLOCO,
   NOME_DIA,
   REGRAS_BLOCO,
   caminhoGradePadrao,
+  diaDoFicheiro,
   ehCodigoNumerico,
   ehCodigoPersonalizadoConhecido,
   ehCodigoReservado,
@@ -19,6 +20,7 @@ import {
   type DiaSemana,
   type ItemFixoGrade,
   type ModoBloco,
+  type PastaRegistada,
   type RegraBloco,
 } from "../lib/txt";
 import { escreverMapa, existeFicheiro, lerMapa, validarGrade } from "../lib/api";
@@ -33,6 +35,10 @@ interface Propriedades {
   itensFixos: ItemFixoGrade[];
   aoMudarItensFixos: (itens: ItemFixoGrade[]) => void;
   pastas: string[]; // códigos curtos das pastas registadas, ex.: MUS_FM
+  /** Pastas registadas completas (código + caminho): sem elas, o
+   * `PASTA=` da grade escreve o código curto em vez do nome da
+   * pasta — ver `gerarGradeTxt`/`parseGradeTxt` em `lib/txt.ts`. */
+  pastasCompletas?: PastaRegistada[];
   /** Pasta base da rádio (caminho por omissão da grade, AU-M20). */
   pastaBase: string;
   /** Códigos personalizados registados (pré-visualização, AU-C4). */
@@ -40,10 +46,11 @@ interface Propriedades {
   /** `false` sem sessão de Operador/Admin: só leitura (AU-C3). */
   podeGuardar?: boolean;
   /** `true` só com sessão de Admin (NF-DOC-6): só o Admin pode
-   * escolher/guardar um bloco com modo LOCKED. Sem Admin, a opção
-   * "Bloqueado (LOCKED)" está desativada e guardar uma grade com
-   * LOCKED é recusado — o `.txt` continua editável à mão (limitação
-   * conhecida: o editor não é a única via de escrita). */
+   * escolher um bloco com modo LOCKED e alterar/remover um bloco
+   * LOCKED. Guardar uma grade com blocos LOCKED que NÃO foram
+   * alterados continua permitido ao Operador (H7) — o `.txt`
+   * continua editável à mão (limitação conhecida: o editor não é
+   * a única via de escrita). */
   ehAdmin?: boolean;
 }
 
@@ -83,7 +90,7 @@ function lerMetas(texto: string): Record<string, number> {
  * (com "Guardar como…" para outro caminho); "Abrir grade do dia" lê
  * esse ficheiro de volta. Sem pasta base, só "Guardar como…" existe.
  */
-export default function EditorGrade({ blocos, aoMudarBlocos, itensFixos, aoMudarItensFixos, pastas, pastaBase, codigosConhecidos, podeGuardar = true, ehAdmin = false }: Propriedades) {
+export default function EditorGrade({ blocos, aoMudarBlocos, itensFixos, aoMudarItensFixos, pastas, pastasCompletas, pastaBase, codigosConhecidos, podeGuardar = true, ehAdmin = false }: Propriedades) {
   const [dia, setDia] = useState<DiaSemana>("seg");
   const [inicio, setInicio] = useState("06:00");
   const [fim, setFim] = useState("09:00");
@@ -108,6 +115,13 @@ export default function EditorGrade({ blocos, aoMudarBlocos, itensFixos, aoMudar
   // Destino à espera de confirmação ("Guardar mesmo assim" /
   // "Escrever por cima") — pode ser outro que o caminho por omissão.
   const [destinoPendente, setDestinoPendente] = useState<string | null>(null);
+  // H7: os blocos como estavam quando a grade foi aberta (ou no
+  // arranque) — a referência para saber se um bloco LOCKED foi
+  // alterado. Só se bloqueia o guardar quando um LOCKED mudou.
+  const blocosAoAbrirRef = useRef<BlocoGrade[] | null>(null);
+  if (blocosAoAbrirRef.current === null) {
+    blocosAoAbrirRef.current = blocos;
+  }
 
   const blocosDoDia = useMemo(
     () => blocos.filter((b) => b.dia === dia).sort((a, b) => a.inicio.localeCompare(b.inicio)),
@@ -119,7 +133,21 @@ export default function EditorGrade({ blocos, aoMudarBlocos, itensFixos, aoMudar
   );
   const buracos = useMemo(() => encontrarBuracos(blocosDoDia, itensFixosDoDia), [blocosDoDia, itensFixosDoDia]);
   const sobreposicoes = useMemo(() => encontrarSobreposicoes(blocosDoDia), [blocosDoDia]);
-  const textoGerado = useMemo(() => gerarGradeTxt(dia, blocos, itensFixos), [dia, blocos, itensFixos]);
+  const textoGerado = useMemo(() => gerarGradeTxt(dia, blocos, itensFixos, pastasCompletas, pastaBase), [dia, blocos, itensFixos, pastasCompletas, pastaBase]);
+
+  /** Dois blocos são o mesmo conteúdo (H7): tudo menos o `id`
+   * (que o `parseGradeTxt` regenera a cada abertura). */
+  function mesmoBloco(a: BlocoGrade, b: BlocoGrade): boolean {
+    return (
+      a.dia === b.dia &&
+      a.inicio === b.inicio &&
+      a.fim === b.fim &&
+      a.pasta === b.pasta &&
+      a.regra === b.regra &&
+      a.modo === b.modo &&
+      JSON.stringify(a.metas) === JSON.stringify(b.metas)
+    );
+  }
 
   function adicionarBloco() {
     setErro(null);
@@ -147,6 +175,12 @@ export default function EditorGrade({ blocos, aoMudarBlocos, itensFixos, aoMudar
   }
 
   function removerBloco(id: string) {
+    // H7: remover um bloco LOCKED é editá-lo — só o Admin.
+    const bloco = blocos.find((b) => b.id === id);
+    if (bloco?.modo === "bloqueado" && !ehAdmin) {
+      setErro("Só o Admin pode remover um bloco Bloqueado (LOCKED).");
+      return;
+    }
     aoMudarBlocos(blocos.filter((b) => b.id !== id));
   }
 
@@ -217,11 +251,28 @@ export default function EditorGrade({ blocos, aoMudarBlocos, itensFixos, aoMudar
       setErroGuardar("Indique a pasta base da rádio no topo da app para guardar a grade (ou use Guardar como…).");
       return;
     }
-    // NF-DOC-6: guardar uma grade com MODO=LOCKED só o Admin pode —
-    // mesmo que o bloco LOCKED já lá estivesse (criado pelo Admin).
-    if (!ehAdmin && blocosDoDia.some((b) => b.modo === "bloqueado")) {
-      setErroGuardar("Esta grade tem um bloco Bloqueado (LOCKED) — só o Admin pode guardá-la. Inicie sessão como Admin para guardar.");
-      return;
+    // H7 (NF-DOC-6): guardar uma grade com MODO=LOCKED só o Admin
+    // pode QUANDO um bloco LOCKED foi alterado (criado, editado ou
+    // removido nesta sessão). Um Operador que abre uma grade com
+    // blocos bloqueados e só mexe nos outros blocos guarda na
+    // mesma — antes, qualquer grade com LOCKED ficava por guardar.
+    // A comparação é contra os blocos como foram abertos (ou como
+    // estavam no arranque).
+    if (!ehAdmin) {
+      const origem = blocosAoAbrirRef.current ?? [];
+      const lockedActuais = blocosDoDia.filter((b) => b.modo === "bloqueado");
+      const lockedOrigem = origem.filter((b) => b.dia === dia && b.modo === "bloqueado");
+      const lockedAlterado =
+        lockedActuais.length !== lockedOrigem.length ||
+        lockedActuais.some(
+          (b) => !lockedOrigem.some((o) => o.id === b.id && mesmoBloco(o, b)),
+        );
+      if (lockedAlterado) {
+        setErroGuardar(
+          "Esta grade tem um bloco Bloqueado (LOCKED) que foi criado, alterado ou removido — só o Admin pode guardar alterações a blocos bloqueados. Inicie sessão como Admin para guardar.",
+        );
+        return;
+      }
     }
     let avisos: string[];
     try {
@@ -230,6 +281,26 @@ export default function EditorGrade({ blocos, aoMudarBlocos, itensFixos, aoMudar
       setErroGuardar(`Não foi possível validar antes de guardar: ${String(erro)}`);
       return;
     }
+    // O2-N2 (2.ª ronda): ao guardar, correr as mesmas
+    // verificações da aba Validação — sobreposições de blocos e
+    // metas por estilo ≠ 100% — e mostrá-las ao operador. São
+    // avisos, NÃO bloqueiam o guardar (como na Validação): entram
+    // na lista que o "Guardar mesmo assim" confirma.
+    encontrarSobreposicoes(blocosDoDia).forEach(({ a, b }) => {
+      avisos.push(
+        `Sobreposição na grade de ${NOME_DIA[dia].toLowerCase()}: o bloco ${a.inicio}–${a.fim} sobrepõe-se ao bloco ${b.inicio}–${b.fim}.`,
+      );
+    });
+    blocosDoDia.forEach((bloco) => {
+      const metas = Object.values(bloco.metas);
+      if (metas.length === 0) return;
+      const soma = metas.reduce((acc, valor) => acc + valor, 0);
+      if (soma !== 100) {
+        avisos.push(
+          `Metas do bloco ${bloco.inicio}–${bloco.fim} (${NOME_DIA[dia].toLowerCase()}) somam ${soma}% — têm de somar 100%.`,
+        );
+      }
+    });
     if (avisos.length > 0 && !confirmacoes.avisos) {
       setAvisosPendentes(avisos);
       setDestinoPendente(destino);
@@ -282,13 +353,20 @@ export default function EditorGrade({ blocos, aoMudarBlocos, itensFixos, aoMudar
   }
 
   /**
-   * Lê a grade do dia de um ficheiro e substitui os blocos e os
-   * itens fixos desse dia. As linhas que o `parseGradeTxt` não
-   * reconhece aparecem como avisos (não são carregadas em silêncio).
+   * Lê a grade de um ficheiro e substitui os blocos e os itens fixos
+   * desse dia. As linhas que o `parseGradeTxt` não reconhece
+   * aparecem como avisos (não são carregadas em silêncio).
    * A1: os itens fixos são preservados — abrir → guardar não os larga.
    * N4: os comentários (`# ...`) e as linhas vazias PERDEM-SE na
    * volta — `parseGradeTxt`/`gerarGradeTxt` só guardam blocos e
    * itens fixos (ver o cabeçalho de `src/lib/txt.ts`).
+   * C6: o dia vem do NOME do ficheiro (`ter.txt` → terça): abrir a
+   * grade de outro dia com outro dia seleccionado na UI já não a
+   * carrega como o dia seleccionado — o editor muda para o dia do
+   * ficheiro, avisa, e o "Guardar grade" passa a escrever no
+   * ficheiro desse dia. Nomes sem dia (ex.: `mapa.txt`) mantêm o
+   * dia seleccionado. Os blocos como ficam depois de abrir são a
+   * referência do guarda do LOCKED (H7).
    */
   async function abrirGrade(caminhoAlvo: string) {
     setErroGuardar(null);
@@ -299,18 +377,34 @@ export default function EditorGrade({ blocos, aoMudarBlocos, itensFixos, aoMudar
     }
     try {
       const texto = await lerMapa(destino);
-      const { blocos: lidos, itensFixos: fixosLidos, problemas } = parseGradeTxt(texto, codigosConhecidos);
-      const doDia = lidos.map((bloco) => ({ ...bloco, dia }));
-      aoMudarBlocos([...blocos.filter((b) => b.dia !== dia), ...doDia]);
-      const fixosDoDia = fixosLidos.map((item) => ({ ...item, dia }));
-      aoMudarItensFixos([...itensFixos.filter((i) => i.dia !== dia), ...fixosDoDia]);
+      const diaFicheiro = diaDoFicheiro(destino);
+      const diaAlvo = diaFicheiro ?? dia;
+      const { blocos: lidos, itensFixos: fixosLidos, problemas } = parseGradeTxt(texto, codigosConhecidos, pastasCompletas, pastaBase, diaAlvo);
+      const blocosNovos = [...blocos.filter((b) => b.dia !== diaAlvo), ...lidos];
+      const fixosNovos = [...itensFixos.filter((i) => i.dia !== diaAlvo), ...fixosLidos];
+      aoMudarBlocos(blocosNovos);
+      aoMudarItensFixos(fixosNovos);
+      blocosAoAbrirRef.current = blocosNovos;
+      const avisos: string[] = [];
+      if (diaFicheiro && diaFicheiro !== dia) {
+        setDia(diaFicheiro);
+        avisos.push(
+          `Atenção: o ficheiro é da grade de ${NOME_DIA[diaFicheiro].toLowerCase()} e estava seleccionada ${NOME_DIA[dia].toLowerCase()} — a grade foi aberta como ${NOME_DIA[diaFicheiro].toLowerCase()} e o "Guardar grade" escreve em ${diaFicheiro}.txt.`,
+        );
+      }
       if (problemas.length > 0) {
-        setErroGuardar(
+        avisos.push(
           `Grade aberta com ${problemas.length} ${problemas.length === 1 ? "linha ignorada" : "linhas ignoradas"}: ` +
             problemas.map((p) => `linha ${p.linha}: ${p.mensagem}`).join(" | "),
         );
+      }
+      if (avisos.length > 0) {
+        setErroGuardar(avisos.join(" "));
       } else {
-        setMensagem(`Grade de ${NOME_DIA[dia].toLowerCase()} aberta de: ${destino}${fixosDoDia.length > 0 ? ` (${fixosDoDia.length} ${fixosDoDia.length === 1 ? "item fixo" : "itens fixos"}).` : "."}`);
+        const nFixos = fixosNovos.filter((i) => i.dia === diaAlvo).length;
+        setMensagem(
+          `Grade de ${NOME_DIA[diaAlvo].toLowerCase()} aberta de: ${destino}${nFixos > 0 ? ` (${nFixos} ${nFixos === 1 ? "item fixo" : "itens fixos"}).` : "."}`,
+        );
       }
     } catch (erro) {
       setErroGuardar(`Não foi possível abrir a grade: ${String(erro)}`);
@@ -383,7 +477,7 @@ export default function EditorGrade({ blocos, aoMudarBlocos, itensFixos, aoMudar
               ))}
             </select>
             {!ehAdmin && (
-              <p className="dica">Só o Admin pode criar ou guardar blocos Bloqueados (LOCKED).</p>
+              <p className="dica">Só o Admin pode criar, alterar ou remover blocos Bloqueados (LOCKED). Guardar uma grade com blocos bloqueados que não foram alterados continua permitido.</p>
             )}
           </div>
           <div>

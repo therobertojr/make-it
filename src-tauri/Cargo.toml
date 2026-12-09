@@ -1,6 +1,6 @@
 [package]
 name = "make-it"
-version = "0.1.0"
+version = "0.2.0-beta.1"
 description = "Make It! — Editor de grade musical e mapa comercial de rádio (opcional)"
 authors = ["Roberto Oliveira de Lima Junior"]
 edition = "2021"

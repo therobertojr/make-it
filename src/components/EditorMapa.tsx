@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { caminhoMapaPadrao, gerarMapaTxt, parseMapaTxt, type LinhaMapa, type Problema } from "../lib/txt";
+import { caminhoMapaPadrao, editarHorarioBreakComMarcadoresFundidos, gerarMapaTxt, moverBreakComMarcadoresFundidos, parseMapaTxt, removerBreakComMarcadoresFundidos, type LinhaMapa, type Problema } from "../lib/txt";
 import { escreverMapa, existeFicheiro, lerMapa, validarMapa } from "../lib/api";
 import { escolherFicheiroTxt, guardarFicheiroTxt } from "../lib/dialogos";
 import Icone from "./Icone";
@@ -104,16 +104,19 @@ export default function EditorMapa({ texto, aoMudarTexto, pastaBase, codigosConh
     atualizarLinhas(novas);
   }
 
+  // O2-R4-1 (4.ª ronda): ao mudar a hora, reescrever a mesma hora
+  // nos marcadores `# fundido:` que precedem o break — senão o
+  // marcador fica com a hora antiga, a fusão descarta-o e o spot
+  // vai ao ar duas vezes (ou o fantasma fica à hora nova).
   function editarHorario(indiceLinha: number, horario: string) {
-    const novas = linhas.map((linha, i) => {
-      if (i !== indiceLinha || linha.tipo !== "break") return linha;
-      return { ...linha, horario };
-    });
-    atualizarLinhas(novas);
+    atualizarLinhas(editarHorarioBreakComMarcadoresFundidos(linhas, indiceLinha, horario));
   }
 
+  // O2-R3-1b (3.ª ronda): ao remover um break, remover também os
+  // marcadores `# fundido:` que o precedem — senão o marcador fica
+  // órfão no ficheiro a apontar para uma linha que já não existe.
   function removerLinha(indiceLinha: number) {
-    atualizarLinhas(linhas.filter((_, i) => i !== indiceLinha));
+    atualizarLinhas(removerBreakComMarcadoresFundidos(linhas, indiceLinha));
   }
 
   function adicionarBreak() {
@@ -124,14 +127,16 @@ export default function EditorMapa({ texto, aoMudarTexto, pastaBase, codigosConh
     atualizarLinhas(novas);
   }
 
+  // O2-R4-1 (4.ª ronda): ao arrastar, mover os marcadores
+  // `# fundido:` imediatamente anteriores junto com o break — a
+  // mesma regra do `removerBreakComMarcadoresFundidos`. Mover só
+  // a linha do break deixava o marcador para trás a preceder
+  // outra linha, e o spot desprogramado continuava no mapa.
   function aoSoltar(indiceDestino: number) {
     const origem = indiceArrastado.current;
     indiceArrastado.current = null;
     if (origem === null || origem === indiceDestino) return;
-    const novas = [...linhas];
-    const [movida] = novas.splice(origem, 1);
-    novas.splice(indiceDestino, 0, movida);
-    atualizarLinhas(novas);
+    atualizarLinhas(moverBreakComMarcadoresFundidos(linhas, origem, indiceDestino));
   }
 
   async function validarComCore() {

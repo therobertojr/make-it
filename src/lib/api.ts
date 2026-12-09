@@ -17,6 +17,8 @@
  * - existe_ficheiro(caminho) -> bool (confirmar antes de escrever
  *   por cima — AU-M36)
  * - validar_mapa_com_ficheiros(texto, pasta_base) -> Result<Vec<String>, String>
+ * - validar_bloqueios_grade(texto, pasta_base) -> Result<AvisoBloqueio[], String>
+ *   (P0-10, G3: vermelho/amarelo/branco/azul da grade de um dia)
  * - listar_ficheiros_registados(pasta_base) -> Result<FicheiroRegistado[], String>
  * - listar_pastas(pasta_base) / guardar_pastas(pasta_base, pastas)
  *   -> listar_pastas devolve { pastas, origem: "ficheiro" | "padrao" };
@@ -24,13 +26,24 @@
  *   escrever por cima dele
  * - listar_codigos(pasta_base) -> Result<CodigoPersonalizado[], String>
  * - validar_codigo(codigo) -> Result<String, String>
- * - guardar_codigo(pasta_base, codigo) / remover_codigo(pasta_base, codigo)
+ * - guardar_codigo(pasta_base, codigo, codigo_antigo?) / remover_codigo(pasta_base, codigo)
+ *   (codigo_antigo é o código em edição — C5: sem ele, mudar o
+ *   campo Código ao editar deixava o antigo no registro)
+ * - listar_clientes(pasta_base) / guardar_clientes(pasta_base, clientes)
+ *   / listar_contratos(pasta_base) / guardar_contratos(pasta_base, contratos)
+ *   -> cadastro comercial (OPEC mínimo, P0-11): os JSON vivem no
+ *   backend, com a validação canónica do `radio-core`
+ * - gerar_mapa_dia(data, pasta_base) -> Result<MapaDiaGerado, String>
+ *   (o mapa do dia a partir dos contratos programados, com os
+ *   comerciais fundidos no mapa do dia principal — C7; a UI guarda
+ *   o texto em `Mapas/` com `escrever_mapa`)
  *
  * Quando a app corre fora do Tauri (ex.: `npm run dev:web` no
  * navegador), o `invoke` falha — nesse caso as funções devolvem o
  * erro de forma explícita em vez de inventarem um resultado.
  */
 import { invoke } from "@tauri-apps/api/core";
+import type { Cliente, Contrato } from "./comercial";
 
 /** Avisos devolvidos pela validação do `radio-core` (com nº da linha). */
 export type AvisoValidacao = string;
@@ -90,6 +103,33 @@ export async function validarMapaComFicheiros(
   pastaBase: string,
 ): Promise<AvisoValidacao[]> {
   return invoke<AvisoValidacao[]>("validar_mapa_com_ficheiros", { texto, pastaBase });
+}
+
+/** Um aviso de bloqueio/repetição do `radio-core` (P0-10, G3). */
+export interface AvisoBloqueio {
+  /** "amarelo" | "vermelho" | "branco" | "azul". */
+  cor: string;
+  /** Mensagem ao passar o rato (pt-BR). */
+  mensagem: string;
+  /** Minuto de agenda do item assinalado. */
+  minuto_agenda: number;
+  /** Título do item assinalado. */
+  titulo: string;
+}
+
+/**
+ * Valida a grade de UM dia contra os bloqueios de repetição
+ * (`radio-core/src/schedule.rs`): a mesma música (vermelho), o
+ * mesmo artista (amarelo), o código sem ficheiro (branco) e o bloco
+ * impossível de preencher sem repetir (azul). A validação AVISA,
+ * não impede. O amarelo precisa do artista (ID3) — o núcleo v1 não
+ * tem metadados de artista, por isso não dispara nesta versão.
+ */
+export async function validarBloqueiosGrade(
+  texto: string,
+  pastaBase: string,
+): Promise<AvisoBloqueio[]> {
+  return invoke<AvisoBloqueio[]>("validar_bloqueios_grade", { texto, pastaBase });
 }
 
 // ─── Ficheiros registados (`registos.json`) ──────────────────────────
@@ -202,12 +242,22 @@ export async function validarCodigo(codigo: string): Promise<string> {
   return invoke<string>("validar_codigo", { codigo });
 }
 
-/** Guarda (cria ou substitui) um código e devolve a lista completa. */
+/** Guarda (cria ou edita) um código e devolve a lista completa.
+ * Criar um código que já existe é recusado pelo backend (D1-R3-2)
+ * — tal como renomear para um código existente.
+ * `codigoAntigo` é o código que estava em edição (quando o operador
+ * muda o campo Código ao editar — C5): sem ele, a actualização
+ * deixava o código antigo no registro como duplicado. */
 export async function guardarCodigo(
   pastaBase: string,
   codigo: CodigoPersonalizado,
+  codigoAntigo?: string | null,
 ): Promise<CodigoPersonalizado[]> {
-  return invoke<CodigoPersonalizado[]>("guardar_codigo", { pastaBase, codigo });
+  return invoke<CodigoPersonalizado[]>("guardar_codigo", {
+    pastaBase,
+    codigo,
+    codigoAntigo: codigoAntigo ?? null,
+  });
 }
 
 /** Remove um código personalizado e devolve a lista completa. */
@@ -216,6 +266,79 @@ export async function removerCodigo(
   codigo: string,
 ): Promise<CodigoPersonalizado[]> {
   return invoke<CodigoPersonalizado[]>("remover_codigo", { pastaBase, codigo });
+}
+
+// ─── Cadastro comercial (OPEC mínimo, P0-11) ─────────────────────────
+//
+// Os tipos (`Cliente`, `Contrato`) vivem em `./comercial` — aqui só
+// se empacotam os argumentos para os comandos Tauri. A validação é
+// a canónica do `radio-core`: um JSON inválido é erro do backend
+// (nunca uma lista vazia em silêncio), e a escrita exige sessão de
+// Operador/Admin (o mesmo portão dos mapas).
+
+/** Lista os clientes (`clientes.json` na pasta base). */
+export async function listarClientes(pastaBase: string): Promise<Cliente[]> {
+  return invoke<Cliente[]>("listar_clientes", { pastaBase });
+}
+
+/** Guarda a lista inteira de clientes em `clientes.json`. */
+export async function guardarClientes(
+  pastaBase: string,
+  clientes: Cliente[],
+): Promise<void> {
+  return invoke<void>("guardar_clientes", { pastaBase, clientes });
+}
+
+/** Lista os contratos (`contratos.json` na pasta base). */
+export async function listarContratos(pastaBase: string): Promise<Contrato[]> {
+  return invoke<Contrato[]>("listar_contratos", { pastaBase });
+}
+
+/** Guarda a lista inteira de contratos em `contratos.json`. */
+export async function guardarContratos(
+  pastaBase: string,
+  contratos: Contrato[],
+): Promise<void> {
+  return invoke<void>("guardar_contratos", { pastaBase, contratos });
+}
+
+/**
+ * O mapa do dia gerado a partir dos contratos, com os comerciais
+ * fundidos no mapa do dia principal (C7, bateria v0.2.0-beta.1):
+ * `ficheiro` é o nome do mapa do dia a guardar (o principal
+ * existente, ou `AAAA-MM-DD.txt` sem principal) — nunca o órfão
+ * `comercial-AAAA-MM-DD.txt`; `texto` é o mapa do dia com os
+ * comerciais fundidos; `textoComercial` é só os comerciais (a UI
+ * compara-o com a pré-visualização); `jaPresentes` são as inserções
+ * que já estavam no mapa (saltadas — guardar duas vezes não
+ * duplica); `fundidoNoPrincipal` diz se havia mapa principal.
+ */
+export interface MapaDiaGerado {
+  /** Nome do ficheiro do mapa do dia (na pasta `Mapas`). */
+  ficheiro: string;
+  /** Texto do mapa do dia com os comerciais fundidos. */
+  texto: string;
+  /** Texto só com os comerciais (`HH:MM <código>`). */
+  textoComercial: string;
+  /** Nº de inserções geradas. */
+  insercoes: number;
+  /** Nº de inserções já presentes no mapa principal. */
+  jaPresentes: number;
+  /** `true` quando os comerciais foram fundidos num mapa principal. */
+  fundidoNoPrincipal: boolean;
+}
+
+/**
+ * Gera o mapa do dia para a data (`AAAA-MM-DD`) a partir dos
+ * contratos programados em disco, com os comerciais fundidos no
+ * mapa do dia principal (C7). Data inválida → mapa vazio. Só gera —
+ * a UI guarda o texto em `Mapas/` com `escrever_mapa`.
+ */
+export async function gerarMapaDia(
+  data: string,
+  pastaBase: string,
+): Promise<MapaDiaGerado> {
+  return invoke<MapaDiaGerado>("gerar_mapa_dia", { data, pastaBase });
 }
 
 /**
