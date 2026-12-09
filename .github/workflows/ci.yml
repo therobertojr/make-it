@@ -8,6 +8,7 @@ on:
     tags: ["v*"]
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
 jobs:
   # Testes Rust do núcleo (via comandos Tauri) + verificação de tipos
@@ -35,16 +36,27 @@ jobs:
       - name: Instalar Rust (stable)
         uses: dtolnay/rust-toolchain@stable
 
+      # Lista base de dependências de build UNIFICADA nos 3 apps (AU-M7):
+      # webkit/gtk (janela Tauri), ayatana-appindicator (build, sem tray
+      # em runtime), librsvg, ssl, soup, javascriptcore, asound (áudio
+      # ALSA), patchelf + pkg-config (build). O Make It! NÃO usa ffmpeg
+      # (NF-M2): sem sidecar, sem ffmpeg nos testes — o `cargo test`
+      # passa numa checkout limpa sem download nenhum.
       - name: Instalar dependências de sistema do Tauri (Linux)
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y \
             libwebkit2gtk-4.1-dev \
-            libappindicator3-dev \
+            libgtk-3-dev \
+            libayatana-appindicator3-dev \
             librsvg2-dev \
+            libssl-dev \
+            libsoup-3.0-dev \
+            javascriptcoregtk-4.1-dev \
+            libasound2-dev \
             patchelf \
-            libsoup-3.0-dev
+            pkg-config
           # Lista completa e atualizada: docs/INSTALACAO.md §3.2.
 
       - name: Instalar dependências (npm ci)
@@ -54,12 +66,12 @@ jobs:
         run: npm run typecheck
 
       - name: Testes Rust (cargo test)
-        run: cargo test --manifest-path src-tauri/Cargo.toml
+        run: cargo test --locked --manifest-path src-tauri/Cargo.toml
 
       - name: Build do frontend (Vite)
         run: npm run build
 
-  # Build dos instaladores (.msi no Windows; .deb/.AppImage no Linux).
+  # Build dos instaladores (.msi no Windows; .deb no Linux).
   # Só corre depois de `test` passar. Usa o Tauri Bundler.
   build:
     name: Instalador (${{ matrix.os }})
@@ -84,16 +96,24 @@ jobs:
       - name: Instalar Rust (stable)
         uses: dtolnay/rust-toolchain@stable
 
+      # Lista base de dependências de build UNIFICADA nos 3 apps (AU-M7);
+      # ver o job de testes para o detalhe de cada pacote. Sem ffmpeg
+      # (NF-M2): o Make It! não o usa nem o embarca.
       - name: Instalar dependências de sistema do Tauri (Linux)
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y \
             libwebkit2gtk-4.1-dev \
-            libappindicator3-dev \
+            libgtk-3-dev \
+            libayatana-appindicator3-dev \
             librsvg2-dev \
+            libssl-dev \
+            libsoup-3.0-dev \
+            javascriptcoregtk-4.1-dev \
+            libasound2-dev \
             patchelf \
-            libsoup-3.0-dev
+            pkg-config
 
       - name: Instalar dependências (npm ci)
         run: npm ci
@@ -103,7 +123,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          # Gera src-tauri/target/release/bundle/ com o .msi / .deb / .AppImage.
+          # Gera src-tauri/target/release/bundle/ com o .msi / .deb.
           args: --verbose
 
       - name: Publicar artefactos (instaladores)
