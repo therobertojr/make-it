@@ -8,6 +8,11 @@ dist-ssr/
 # Rust / Tauri
 src-tauri/target/
 src-tauri/gen/
+# O Make It! NÃO embarca ffmpeg (NF-M2): não há sidecar nesta app
+# (só Play It! e Record It! o têm). A linha abaixo fica só como
+# guarda contra um binário esquecido (ex.: um ffmpeg órfão de
+# 79 MB que aqui esteve e foi apagado) — nunca commitado.
+src-tauri/binaries/
 
 # Logs e ficheiros do editor
 *.log

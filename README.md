@@ -24,7 +24,7 @@
 7. [Dependência do radio-core](#7-dependência-do-radio-core)
 8. [Como correr](#8-como-correr)
 9. [Documentação completa](#9-documentação-completa)
-10. [O que ficou como esqueleto / TODO](#10-o-que-ficou-como-esqueleto--todo)
+10. [O que ficou por fazer (e o que já foi feito)](#10-o-que-ficou-por-fazer-e-o-que-já-foi-feito)
 11. [Regras que este repositório segue](#11-regras-que-este-repositório-segue)
 
 ---
@@ -71,8 +71,9 @@ Isto é um requisito do projeto (guia §1, **R5**) e não um detalhe:
 Na prática, isto significa três coisas:
 
 1. **O ficheiro `.txt` é a especificação; a interface é opcional.**
-   A gramática vive em `docs/FORMATO-TXT.md` (e, na raiz do projeto,
-   em `docs/formato-mapa-txt.md`). O parser do `radio-core` lê esse
+   A gramática vive na cópia canônica, em
+   `radio-core/docs/FORMATO-TXT.md` (ver `docs/FORMATO-TXT.md`,
+   que aponta para ela). O parser do `radio-core` lê esse
    ficheiro; o Make It! só o edita.
 2. **Ida e volta sem perda.** Um `.txt` escrito pelo Make It! tem de
    ser lido pelo parser sem alterações — e um `.txt` escrito à mão no
@@ -186,16 +187,20 @@ BLOCO 09:00-12:00 | PASTA=Musicas_FM | REGRA=sorteio
 ```
 
 A gramática completa — incluindo a tabela de códigos `VH` / `VHC` /
-`HC` / `TEMP`, os prefixos `MUS:` / `TRILHA:` / `TEXTO:` marcados
-como **[proposta]**, e as regras do parser — está em
-`docs/FORMATO-TXT.md`. Leia esse documento antes de mexer em qualquer
-linha de código que toque no `.txt`.
+`HC`, os prefixos `MUS:` / `TRILHA:` / `TEXTO:` e as regras do
+parser — está na cópia canônica, em
+[`radio-core/docs/FORMATO-TXT.md`](https://github.com/therobertojr/radio-core/blob/main/docs/FORMATO-TXT.md)
+(no disco: `../radio-core/docs/FORMATO-TXT.md`). Leia esse documento
+antes de mexer em qualquer linha de código que toque no `.txt`.
 
-> ⚠️ **A confirmar com a emissora antes de congelar a gramática:** os
-> códigos `VH` / `VHC` / `HC` / `TEMP` são os códigos usados na
-> emissora (ver `docs/FORMATO-TXT.md`). Se a emissora usar códigos diferentes, atualizar
-> `docs/FORMATO-TXT.md` (e o `docs/formato-mapa-txt.md` da raiz do
-> projeto, e o guia §5.1) primeiro — e só depois o código.
+> Os códigos `VH` / `VHC` / `HC` são os códigos usados na emissora,
+> confirmados em 08/12/2026. O código `TEMP` (temperatura) foi
+> descontinuado em 08/12/2026 — continua reservado, mas já não
+> resolve; mapas com `TEMP` dão um aviso de validação. Os códigos são
+> personalizáveis: criam-se na tela **Cadastro de Códigos** do Make
+> It! (ver a cópia canônica, §2.5). Se a emissora usar códigos
+> diferentes, atualizar a cópia canônica primeiro — e só depois o
+> código.
 
 ## 7. Dependência do radio-core
 
@@ -281,27 +286,27 @@ Documentos do projeto (na raiz, fora deste repositório):
 - `guia-design-automacao-radio.md` — o guia de design. **Em caso de
   conflito, o guia vence.** (§§3, 5 e 11 são os mais relevantes aqui.)
 - `AGENTS.md` — regras para agentes que trabalham no projeto.
-- `docs/formato-mapa-txt.md` — a gramática canónica do `.txt`.
+- `radio-core/docs/FORMATO-TXT.md` — a gramática canónica do `.txt`
+  (este repo só tem um apontador em `docs/FORMATO-TXT.md`).
 
-## 10. O que ficou como esqueleto / TODO
+## 10. O que ficou por fazer (e o que já foi feito)
 
-Este repositório é um **scaffold real** (a app abre, os editores
-funcionam com estado local, os comandos Tauri delegam no core), mas
-nem tudo está ligado. Nada disto foi escondido: cada item tem um
-`TODO` no código e está listado aqui.
+A app abre, os editores funcionam e os comandos Tauri delegam no
+core. O que faltava no início está listado aqui — os itens já
+implementados estão marcados como tal (nada disto foi escondido).
 
 | # | O que falta | Onde | O que acontece hoje |
 |---|---|---|---|
-| 1 | **Confirmar as assinaturas exatas do `radio-core`** | `src-tauri/src/lib.rs` | O código assume `parse_map(&str) -> Result<MapFile, ParseError>` e `parse_grade_blocks(&str) -> Result<Vec<Block>, ParseError>`, com `ParseError` a incluir o nº da linha no `Display`. Se o core aterrar com outra assinatura, ajustar **só** o `lib.rs` — a UI não muda. Os nomes do contrato estão verificados em tempo de compilação (`_verificar_contrato`). |
-| 2 | **Avisos por item em `validar_mapa` / `validar_grade`** | `src-tauri/src/lib.rs` | Hoje, o parse com sucesso devolve uma lista vazia e o erro de formato devolve `Err`. Os avisos por item (ex.: código desconhecido numa linha) dependem dos campos internos de `MapFile`, que ainda não são conhecidos. Quando o core estabilizar, percorrer os itens e devolver um aviso por item. |
-| 3 | **Verificação de ficheiros em falta** | `src/components/Validacao.tsx`, `src-tauri/src/lib.rs` | A aba de Validação diz explicitamente que NÃO verifica comerciais sem ficheiro. Precisa da resolução código → ficheiro no `radio-core` (ou de um comando que liste a pasta registada). Hoje, um comercial sem ficheiro só aparece no log do Play It! quando chega a hora dele. |
+| 1 | **Assinaturas do `radio-core`** | `src-tauri/src/lib.rs` | Confirmado: o core existe e é público (`github.com/therobertojr/radio-core`); o contrato está verificado em tempo de compilação (`_verificar_contrato`). |
+| 2 | **Avisos por item em `validar_mapa` / `validar_grade` — implementado** | `src-tauri/src/lib.rs` | `validar_mapa` / `validar_grade` devolvem a lista de avisos (cada aviso inclui o nº da linha); um mapa/grade sem avisos devolve uma lista vazia — e não um erro. Os avisos do parser são não-fatais por desenho (AU-M14): o ficheiro é escrito e a UI mostra os avisos. |
+| 3 | **Verificação de ficheiros em falta — implementado** | `src/components/Validacao.tsx`, `src-tauri/src/lib.rs` | A aba de Validação verifica os ficheiros em falta no disco quando há pasta base (comando `validar_mapa_com_ficheiros`, que resolve código → ficheiro no `radio-core`); os itens sem ficheiro aparecem nos avisos. Sem pasta base, a verificação de ficheiros fica por fazer. |
 | 4 | **Verificação de repetições (música/artista)** | `src/components/Validacao.tsx` | Precisa do índice do acervo (ID3 + pasta). Hoje, o bloqueio de repetição só existe como regra escrita no bloco; o sorteio que a aplica vive no Play It!. |
-| 5 | **Persistência das pastas registadas** | `src/components/CadastroPastas.tsx` | Hoje fica em `localStorage` do WebView (funciona, mas é local à app). O destino final é SQLite (`folders`) + `pastas.json` legível (guia §7), partilhado com o Play It!. |
-| 6 | **Persistência da grade e do mapa** | `src/App.tsx`, `src/components/EditorGrade.tsx` | Grade e mapa vivem em memória enquanto a app está aberta. Falta gravar a grade semanal em `Grades/Semanal/<dia>.txt` e o mapa em `Mapas/<data>-<dia>.txt` (via `escrever_mapa`) e/ou em SQLite. O `EditorMapa` já grava ficheiros quando se indica o caminho. |
+| 5 | **Persistência das pastas registadas — implementado** | `src/components/CadastroPastas.tsx` | As pastas vivem no `pastas.json` da pasta base, via os comandos Tauri `listar_pastas` / `guardar_pastas` (AU-A2) — o mesmo ficheiro que o Play It! lê e escreve. Um `pastas.json` corrompido devolve `Err` (nunca as pastas-padrão por cima do original). |
+| 6 | **Persistência da grade e do mapa — implementado** | `src/App.tsx`, `src/components/EditorGrade.tsx` | "Guardar grade" escreve o `.txt` do dia em `Grades/Grade-Semanal/<dia>.txt` (com "Guardar como…" para outro caminho) e "Abrir grade do dia" lê-o de volta; o mapa grava-se em `Mapas/<data>-<dia>.txt` (via `escrever_mapa`, com validação e confirmação antes de escrever por cima). |
 | 7 | **Drag & drop de comerciais para dentro do break** | `src/components/EditorMapa.tsx` | Hoje o drag & drop só reordena linhas. Arrastar um comercial da lista de pastas para dentro de um break ainda não existe. |
-| 8 | **Cadastro de clientes/contratos (OPEC)** | — | Fora do scaffold: clientes, contratos, vigência, nº de inserções/dia e relatório de veiculação prevista vs. contratada (guia §5.2). Financeiro/faturamento fica fora do v1 (guia §5.3). |
-| 9 | **Testes automatizados do frontend** | — | Não há `npm test` neste scaffold (não foi configurado nenhum runner). Os testes Rust correm com `cargo test` (ver CI). Adicionar testes de `src/lib/txt.ts` (casos de `docs/FORMATO-TXT.md` §5) é o primeiro passo. |
-| 10 | **Build não verificado nesta máquina** | — | Ver §11. O `cargo test` e o `npm run build` **não foram corridos** aqui porque esta máquina não tem Rust instalado. Ver o relatório de entrega. |
+| 8 | **Cadastro de clientes/contratos (OPEC)** | — | Fora da versão 1: clientes, contratos, vigência, nº de inserções/dia e relatório de veiculação prevista vs. contratada (guia §5.2). Financeiro/faturamento fica fora do v1 (guia §5.3). |
+| 9 | **Testes automatizados do frontend** | — | Não há `npm test` neste repo (não foi configurado nenhum runner). Os testes Rust correm com `cargo test` (ver CI). Adicionar testes de `src/lib/txt.ts` (casos da cópia canônica da gramática, §5) é o primeiro passo. |
+| 10 | **Build verificado no CI** | — | O `cargo test` e o `npm run build` correm no CI (GitHub Actions, Windows + Linux) e estão verdes. Ver `docs/INSTALACAO.md` §8. |
 
 ## 11. Regras que este repositório segue
 
@@ -311,8 +316,8 @@ nem tudo está ligado. Nada disto foi escondido: cada item tem um
   são os do contrato (§7). Se faltar alguma coisa no core, fica um
   `TODO` documentado — nunca se inventa uma função com outro nome.
 - **O `.txt` é o contrato; a GUI é opcional.** Qualquer mudança de
-  gramática atualiza `docs/FORMATO-TXT.md` no mesmo commit — e os
-  testes do parser.
+  gramática atualiza a cópia canônica (`radio-core/docs/FORMATO-TXT.md`)
+  no mesmo commit — e os testes do parser.
 - **Tudo offline:** nenhuma chamada de rede no runtime, nenhuma
   telemetria, nenhum download em build sem avisar.
 - **Não destruir o acervo:** este módulo não edita áudio. Ponto.
@@ -331,5 +336,5 @@ nem tudo está ligado. Nada disto foi escondido: cada item tem um
 
 ---
 
-*Make It! 0.1.0 — scaffold. Projeto de automação de rádio (Play It! +
+*Make It! 0.1.0 — versão de testes (pré-lançamento). Projeto de automação de rádio (Play It! +
 Make It! + Record It!), uso interno na emissora. Criador: Roberto Oliveira de Lima Junior. Licença MIT.*
