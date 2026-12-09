@@ -475,7 +475,7 @@ export default function App() {
       </main>
 
       <footer className="rodape">
-        Make It! 0.2.0-beta.1 — offline, sem conta, sem nuvem. O ficheiro .txt é o contrato; esta app é só o editor.
+        Make It! 0.2.0 — offline, sem conta, sem nuvem. O ficheiro .txt é o contrato; esta app é só o editor.
       </footer>
     </div>
   );
