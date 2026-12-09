@@ -10,6 +10,12 @@ on:
     branches: [main]
   workflow_dispatch:
 
+# O GITHUB_TOKEN precisa de escrita para publicar os instaladores na
+# Release da tag (softprops/action-gh-release); sem isto a publicação
+# falha com "Resource not accessible by integration".
+permissions:
+  contents: write
+
 jobs:
   # Testes Rust do núcleo (via comandos Tauri) + verificação de tipos
   # e build do frontend. Corre nos dois SOs desde o dia 1 (guia §3,
