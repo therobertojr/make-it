@@ -3,6 +3,9 @@ import EditorGrade from "./components/EditorGrade";
 import EditorMapa from "./components/EditorMapa";
 import CadastroPastas, { PASTAS_EXEMPLO } from "./components/CadastroPastas";
 import CadastroCodigos from "./components/CadastroCodigos";
+import CadastroClientes from "./components/CadastroClientes";
+import CadastroContratos from "./components/CadastroContratos";
+import ProgramarContrato from "./components/ProgramarContrato";
 import Validacao from "./components/Validacao";
 import Login from "./components/Login";
 import GestaoOperadores from "./components/GestaoOperadores";
@@ -13,6 +16,14 @@ import type { BlocoGrade, ItemFixoGrade, PastaRegistada } from "./lib/txt";
 import { CODIGOS_EXEMPLO } from "./lib/txt";
 import { escolherPasta } from "./lib/dialogos";
 import {
+  carregarClientes,
+  carregarContratos,
+  guardarClientes,
+  guardarContratos,
+  type Cliente,
+  type Contrato,
+} from "./lib/comercial";
+import {
   estaNoTauri,
   guardarPastas,
   listarCodigos,
@@ -21,11 +32,27 @@ import {
   type SessaoInfo,
 } from "./lib/api";
 
-type Aba = "grade" | "mapa" | "pastas" | "codigos" | "validacao" | "operadores";
+type Aba = "grade" | "mapa" | "clientes" | "contratos" | "programar" | "pastas" | "codigos" | "validacao" | "operadores";
+
+/** Chave da pasta base guardada em `localStorage` (H9): o mesmo
+ * padrão de persistência do tema — por app e por máquina. */
+const CHAVE_PASTA_BASE = "make-it:pasta-base";
+
+/** Pasta base guardada do arranque anterior (ou "" no primeiro). */
+function carregarPastaBaseGuardada(): string {
+  try {
+    return window.localStorage.getItem(CHAVE_PASTA_BASE) ?? "";
+  } catch {
+    return "";
+  }
+}
 
 const ABAS: Array<{ id: Aba; rotulo: string; icone: NomeIcone }> = [
   { id: "grade", rotulo: "Grade musical", icone: "calendario" },
   { id: "mapa", rotulo: "Mapa comercial", icone: "lista" },
+  { id: "clientes", rotulo: "Clientes", icone: "pessoa" },
+  { id: "contratos", rotulo: "Contratos", icone: "contrato" },
+  { id: "programar", rotulo: "Programar contrato", icone: "relógio" },
   { id: "pastas", rotulo: "Cadastro de pastas", icone: "pasta" },
   { id: "codigos", rotulo: "Cadastro de códigos", icone: "codigo" },
   { id: "validacao", rotulo: "Validação", icone: "validacao" },
@@ -77,7 +104,27 @@ export default function App() {
     guardarTema(novo, personalizado);
   }, []);
 
-  const [pastaBase, setPastaBase] = useState("");
+  const [pastaBase, setPastaBase] = useState(carregarPastaBaseGuardada);
+  // H9: "explorar sem guardar" — o operador que só quer ver a app
+  // no primeiro arranque, sem escolher a pasta base. Enquanto não
+  // houver pasta base, o aviso fica sempre visível e nada é
+  // guardado (as gravações em disco exigem a pasta base).
+  const [semBaseConsulta, setSemBaseConsulta] = useState(false);
+  // H9: a pasta base fica guardada entre arranques — antes, tudo o
+  // que se fazia antes de a preencher perdia-se ao fechar a app,
+  // sem aviso nem persistência.
+  useEffect(() => {
+    if (pastaBase.trim() !== "") setSemBaseConsulta(false);
+    try {
+      if (pastaBase.trim() === "") {
+        window.localStorage.removeItem(CHAVE_PASTA_BASE);
+      } else {
+        window.localStorage.setItem(CHAVE_PASTA_BASE, pastaBase);
+      }
+    } catch {
+      /* sem localStorage: a pasta base vale só nesta sessão */
+    }
+  }, [pastaBase]);
   const [mensagemPastas, setMensagemPastas] = useState<string | null>(null);
   // Origem da lista de pastas (AU-A2): "ficheiro" (pastas.json) ou
   // "padrao" (sem pastas.json). `pastasBloqueadas` é o pastas.json
@@ -118,6 +165,18 @@ export default function App() {
   const [itensFixos, setItensFixos] = useState<ItemFixoGrade[]>([]);
   const [textoMapa, setTextoMapa] = useState("");
   const [pastas, setPastas] = useState<PastaRegistada[]>(PASTAS_EXEMPLO);
+
+  // Cadastro comercial (OPEC mínimo, P0-11): clientes e contratos
+  // vivem aqui como as pastas — em memória, com persistência em
+  // `clientes.json` / `contratos.json` na pasta base (ver
+  // `lib/comercial.ts`). `comercialBloqueado` é o ficheiro JSON
+  // inválido: a lista em memória pode ser vista, mas NADA é
+  // guardado por cima do ficheiro corrompido até o operador o
+  // corrigir ou apagar manualmente (mesmo padrão das pastas, AU-A2).
+  const [clientes, setClientes] = useState<Cliente[]>([]);
+  const [contratos, setContratos] = useState<Contrato[]>([]);
+  const [mensagemComercial, setMensagemComercial] = useState<string | null>(null);
+  const [comercialBloqueado, setComercialBloqueado] = useState(false);
 
   // Com pasta base e Tauri, ler as pastas registadas (pastas.json)
   // e os códigos registados (codigos.json, AU-C4).
@@ -166,6 +225,72 @@ export default function App() {
     [pastaBase, pastasBloqueadas],
   );
 
+  /** Guarda os clientes em `clientes.json` quando há backend. */
+  const aoMudarClientes = useCallback(
+    async (novos: Cliente[]) => {
+      setClientes(novos);
+      if (!estaNoTauri() || pastaBase.trim() === "") return;
+      if (comercialBloqueado) {
+        setMensagemComercial(
+          "Clientes NÃO guardados: o clientes.json (ou o contratos.json) está inválido. Corrija-o (ou apague-o) manualmente e volte a abrir a app.",
+        );
+        return;
+      }
+      try {
+        await guardarClientes(pastaBase, novos);
+        setMensagemComercial("Clientes guardados em clientes.json.");
+      } catch (e) {
+        setMensagemComercial(`Não foi possível guardar clientes.json: ${String(e)}`);
+      }
+    },
+    [pastaBase, comercialBloqueado],
+  );
+
+  /** Guarda os contratos em `contratos.json` quando há backend. */
+  const aoMudarContratos = useCallback(
+    async (novos: Contrato[]) => {
+      setContratos(novos);
+      if (!estaNoTauri() || pastaBase.trim() === "") return;
+      if (comercialBloqueado) {
+        setMensagemComercial(
+          "Contratos NÃO guardados: o contratos.json (ou o clientes.json) está inválido. Corrija-o (ou apague-o) manualmente e volte a abrir a app.",
+        );
+        return;
+      }
+      try {
+        await guardarContratos(pastaBase, novos);
+        setMensagemComercial("Contratos guardados em contratos.json.");
+      } catch (e) {
+        setMensagemComercial(`Não foi possível guardar contratos.json: ${String(e)}`);
+      }
+    },
+    [pastaBase, comercialBloqueado],
+  );
+
+  // Com pasta base e Tauri, ler os cadastros comerciais
+  // (clientes.json / contratos.json). Um ficheiro inválido é erro
+  // visível — nunca uma lista vazia em silêncio — e bloqueia os
+  // guardados até o operador corrigir o ficheiro à mão.
+  useEffect(() => {
+    if (!estaNoTauri() || pastaBase.trim() === "") return;
+    // A nova pasta base recomeça desbloqueada; cada ficheiro que
+    // falhar volta a bloquear (um sucesso não limpa a falha do outro).
+    setComercialBloqueado(false);
+    setMensagemComercial(null);
+    carregarClientes(pastaBase)
+      .then((lista) => setClientes(lista))
+      .catch((e) => {
+        setComercialBloqueado(true);
+        setMensagemComercial(`Comercial bloqueado: ${String(e)}`);
+      });
+    carregarContratos(pastaBase)
+      .then((lista) => setContratos(lista))
+      .catch((e) => {
+        setComercialBloqueado(true);
+        setMensagemComercial(`Comercial bloqueado: ${String(e)}`);
+      });
+  }, [pastaBase]);
+
   return (
     <div className="app">
       <header className="cabecalho">
@@ -200,6 +325,13 @@ export default function App() {
             Escolher pasta…
           </button>
         </label>
+        {pastaBase.trim() === "" && (
+          <p className="aviso">
+            Sem pasta base: nada do que fizer aqui é guardado (nem grades, nem mapas, nem
+            cadastros) — o trabalho perde-se ao fechar a app. Escolha a pasta base da rádio
+            para começar; a escolha fica guardada para os próximos arranques.
+          </p>
+        )}
         {mensagemPastas && <p className="aviso">{mensagemPastas}</p>}
         {origemPastas === "padrao" && pastaBase.trim() !== "" && (
           <p className="dica">Pastas: ainda não há pastas.json — a mostrar as 6 pastas padrão. A primeira pasta que registar cria o ficheiro.</p>
@@ -207,6 +339,7 @@ export default function App() {
         {origemPastas === "ficheiro" && (
           <p className="dica">Pastas: a ler de pastas.json (partilhado com o Play It!).</p>
         )}
+        {mensagemComercial && <p className="aviso">{mensagemComercial}</p>}
       </header>
 
       <nav className="abas" aria-label="Secções do Make It!">
@@ -226,7 +359,33 @@ export default function App() {
             (<span className="codigo">npm run dev</span>).
           </p>
         )}
-        {sessao?.trocarSenha ? (
+        {pastaBase.trim() === "" && !semBaseConsulta ? (
+          <section className="painel" aria-label="Primeiro arranque — pasta base">
+            <h2>Primeiro arranque: escolha a pasta base da rádio</h2>
+            <p>
+              A pasta base é a raiz de tudo o que a rádio produz e guarda: mapas, grades, pastas,
+              códigos, clientes e contratos. Sem ela, nada do que fizer aqui é guardado — o trabalho
+              perde-se ao fechar a app.
+            </p>
+            <p>
+              Escolha a pasta (por exemplo, <span className="codigo">~/Radio</span> ou{" "}
+              <span className="codigo">C:\Radio</span>) — fica guardada para os próximos arranques
+              e é a mesma nos três programas.
+            </p>
+            <button
+              className="primario"
+              onClick={async () => {
+                const escolhida = await escolherPasta("Escolher a pasta base da rádio", pastaBase);
+                if (escolhida) setPastaBase(escolhida);
+              }}
+            >
+              Escolher pasta base…
+            </button>{" "}
+            <button onClick={() => setSemBaseConsulta(true)}>
+              Explorar sem guardar (só consulta)
+            </button>
+          </section>
+        ) : sessao?.trocarSenha ? (
           <p className="problema aviso">
             Troque a senha temporária no painel de login, acima, antes de operar. Nenhuma
             edição é guardada enquanto a senha não for trocada.
@@ -240,6 +399,7 @@ export default function App() {
             itensFixos={itensFixos}
             aoMudarItensFixos={setItensFixos}
             pastas={pastas.map((p) => p.codigo)}
+            pastasCompletas={pastas}
             pastaBase={pastaBase}
             codigosConhecidos={codigosConhecidos}
             podeGuardar={podeEscrever}
@@ -253,6 +413,32 @@ export default function App() {
             pastaBase={pastaBase}
             codigosConhecidos={codigosConhecidos}
             podeGuardar={podeEscrever}
+          />
+        )}
+        {aba === "clientes" && (
+          <CadastroClientes
+            clientes={clientes}
+            contratos={contratos}
+            aoMudarClientes={aoMudarClientes}
+            podeEscrever={podeEscrever}
+          />
+        )}
+        {aba === "contratos" && (
+          <CadastroContratos
+            contratos={contratos}
+            aoMudarContratos={aoMudarContratos}
+            clientes={clientes}
+            pastaBase={pastaBase}
+            podeEscrever={podeEscrever}
+          />
+        )}
+        {aba === "programar" && (
+          <ProgramarContrato
+            contratos={contratos}
+            aoMudarContratos={aoMudarContratos}
+            clientes={clientes}
+            pastaBase={pastaBase}
+            podeEscrever={podeEscrever}
           />
         )}
         {aba === "pastas" &&
@@ -289,7 +475,7 @@ export default function App() {
       </main>
 
       <footer className="rodape">
-        Make It! 0.1.0 — offline, sem conta, sem nuvem. O ficheiro .txt é o contrato; esta app é só o editor.
+        Make It! 0.2.0-beta.1 — offline, sem conta, sem nuvem. O ficheiro .txt é o contrato; esta app é só o editor.
       </footer>
     </div>
   );

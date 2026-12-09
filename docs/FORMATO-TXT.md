@@ -58,13 +58,15 @@
   parser aceita os dois.
 
 > **Nota de honestidade:** a aba de Validação do Make It! verifica
-> formato, códigos desconhecidos, pastas registadas e buracos — e
+> formato, códigos desconhecidos, pastas registadas, buracos,
+> blocos sobrepostos e metas por estilo que não somam 100% — e
 > **verifica ficheiros em falta** quando há pasta base indicada no
 > topo da app (comando `validar_mapa_com_ficheiros`: resolve cada
 > item código → ficheiro e assinala os que não existem no disco).
 > Sem pasta base, essa verificação não corre — indique a pasta base
-> antes de validar. A aba **não** verifica repetições de
-> música/artista, porque essa verificação precisa do índice do
-> acervo no `radio-core` (TODO nº 4 do README.md §10). A própria aba
-> diz isto ao operador, para ninguém confundir "0 problemas" com
-> "tudo certo no ar".
+> antes de validar. A aba assinala ainda o mesmo ficheiro dentro do
+> bloqueio (120 min, triângulo vermelho) no mapa comercial e nos
+> itens fixos da grade. A aba **não** verifica repetições de
+> artista, porque essa verificação precisa da leitura de ID3, que
+> ainda não existe no núcleo. A própria aba diz isto ao operador,
+> para ninguém confundir "0 problemas" com "tudo certo no ar".

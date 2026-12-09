@@ -245,7 +245,8 @@ export default function CadastroCodigos({ pastaBase }: Propriedades) {
     };
     if (!estaNoTauri() || pastaBase.trim() === "") {
       // Sem backend: validar localmente com a regra conhecida e
-      // mostrar o resultado sem gravar (modo de exemplo).
+      // mostrar o resultado sem gravar (modo de exemplo). Ao editar
+      // com o código mudado, o antigo sai da lista (C5).
       try {
         await validarCodigo(codigoNormalizado);
       } catch (e) {
@@ -253,7 +254,9 @@ export default function CadastroCodigos({ pastaBase }: Propriedades) {
         return;
       }
       setCodigos((antes) => {
-        const semAntigo = antes.filter((c) => c.codigo !== codigoNormalizado);
+        const semAntigo = antes.filter(
+          (c) => c.codigo !== codigoNormalizado && c.codigo !== aEditar,
+        );
         return [...semAntigo, novo];
       });
       setMensagem(
@@ -263,7 +266,9 @@ export default function CadastroCodigos({ pastaBase }: Propriedades) {
       return;
     }
     try {
-      const lista = await guardarCodigo(pastaBase, novo);
+      // C5: ao editar, passa-se o código antigo para o backend o
+      // remover — sem ele, mudar o campo Código duplicava o código.
+      const lista = await guardarCodigo(pastaBase, novo, aEditar);
       setCodigos(lista);
       setMensagem(
         aEditar
